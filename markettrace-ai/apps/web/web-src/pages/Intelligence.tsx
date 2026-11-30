@@ -194,17 +194,16 @@ export function Intelligence() {
                 onChange={(e) => setContext(e.target.value)}
                 placeholder="Dados, restrições, prazos ou resultados anteriores relevantes para esta pergunta."
               />
-              {error && (
-                <>
-                  <FormMessage tone="error">{error}</FormMessage>
-                  <DiagnosticsCard compact />
-                </>
-              )}
+              {error && <FormMessage tone="error">{error}</FormMessage>}
               <button className="button button-primary form-submit" disabled={busy}>
                 {busy ? 'Analisando… pode levar até 1 minuto' : 'Gerar análise'}
               </button>
             </form>
           )}
+          <div className="diag-box">
+            <span className="muted-line">A análise não responde? Teste o sistema:</span>
+            <DiagnosticsCard compact />
+          </div>
         </div>
         <div className="surface-card team-card">
           <span className="eyebrow">Histórico</span>

@@ -76,6 +76,9 @@ export function Account() {
         title="Sua conta e seu acesso."
         description="Atualize seus dados, troque a senha ou saia deste dispositivo."
       />
+      <section>
+        <DiagnosticsCard />
+      </section>
       <section className="company-grid">
         <div className="surface-card company-card-main">
           <span className="eyebrow">Perfil</span>
@@ -139,9 +142,6 @@ export function Account() {
             <LogOut size={16} /> Sair da conta
           </button>
         </div>
-      </section>
-      <section>
-        <DiagnosticsCard />
       </section>
     </div>
   );

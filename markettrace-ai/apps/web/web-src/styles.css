@@ -2198,3 +2198,9 @@ select.field-input {
 .diagnostics.compact {
   margin: 12px 0;
 }
+
+.diag-box {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
