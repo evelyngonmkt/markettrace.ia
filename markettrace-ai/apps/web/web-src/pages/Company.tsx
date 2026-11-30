@@ -1,37 +1,20 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 
-import { Plus, Users } from '../components/icons';
+import { Plus } from '../components/icons';
 import { OrgLogo } from '../components/OrgLogo';
-import { EmptyState, FormMessage, PageIntro, StatusPill } from '../components/ui';
+import { FormMessage, PageIntro } from '../components/ui';
 import { LOGO_ACCEPT } from '../lib/files';
-import { canEditOrganization, roleLabels, type Member } from '../lib/types';
+import { canEditOrganization } from '../lib/types';
 import { CompanyForm } from '../org/CompanyForm';
 import { useOrg } from '../org/OrgContext';
+import { TeamCard } from '../org/TeamCard';
 
 export function Company() {
-  const { current, updateOrganization, loadMembers, setLogo } = useOrg();
+  const { current, updateOrganization, setLogo } = useOrg();
   const logoInput = useRef<HTMLInputElement>(null);
   const [logoBusy, setLogoBusy] = useState(false);
   const [logoMsg, setLogoMsg] = useState<string | null>(null);
-  const [members, setMembers] = useState<Member[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const orgId = current?.organization.id;
-
-  useEffect(() => {
-    if (!orgId) return;
-    let active = true;
-    setMembers(null);
-    void loadMembers(orgId).then((result) => {
-      if (!active) return;
-      setMembers(result.members);
-      setError(result.error);
-    });
-    return () => {
-      active = false;
-    };
-  }, [orgId, loadMembers]);
-
   if (!current) return null;
   const { organization, role } = current;
   const editable = canEditOrganization(role);
@@ -106,7 +89,7 @@ export function Company() {
           <p>
             {editable
               ? 'Edite os dados da empresa abaixo.'
-              : 'Você tem acesso de leitura. Só dono(a) e administradores editam estes dados.'}
+              : 'Só o Super admin edita estes dados e configura o app.'}
           </p>
           <CompanyForm
             key={organization.id + organization.name}
@@ -121,44 +104,7 @@ export function Company() {
             onSubmit={(value) => updateOrganization(organization.id, value)}
           />
         </div>
-        <div className="surface-card team-card">
-          <div className="card-heading">
-            <div>
-              <span className="eyebrow">Equipe</span>
-              <h3>Quem pensa com você.</h3>
-            </div>
-            <Users size={19} />
-          </div>
-          {error && <FormMessage tone="error">{error}</FormMessage>}
-          {members === null && !error && <p className="muted-line">Carregando equipe…</p>}
-          {members !== null && members.length === 0 && (
-            <EmptyState
-              icon={Users}
-              eyebrow="Nenhum membro"
-              title="Nenhuma pessoa encontrada"
-              description="Algo está inconsistente: o workspace deveria ter ao menos o dono."
-            />
-          )}
-          {members !== null && members.length > 0 && (
-            <ul className="member-list">
-              {members.map((member) => (
-                <li className="member-row" key={member.user_id}>
-                  <span className="profile-avatar">
-                    {(member.full_name ?? member.email ?? '?').charAt(0).toUpperCase()}
-                  </span>
-                  <span className="member-meta">
-                    <strong>{member.full_name ?? member.email?.split('@')[0] ?? 'Sem nome'}</strong>
-                    <small>{member.email ?? ''}</small>
-                  </span>
-                  <StatusPill tone={member.role === 'owner' ? 'violet' : 'neutral'}>
-                    {roleLabels[member.role]}
-                  </StatusPill>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="muted-line">Convites por e-mail chegam na próxima etapa.</p>
-        </div>
+        <TeamCard orgId={organization.id} canManage={editable} />
       </section>
     </div>
   );

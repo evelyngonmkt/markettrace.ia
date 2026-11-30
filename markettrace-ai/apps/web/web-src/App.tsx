@@ -25,6 +25,7 @@ import { ResetPassword } from './auth/ResetPassword';
 import { OrgLogo } from './components/OrgLogo';
 import { ThemeToggle } from './components/ThemeToggle';
 import { HeroScene } from './components/HeroScene';
+import { OrgSignature } from './components/OrgLogo';
 import { Brand } from './components/ui';
 import { supabase } from './lib/supabase';
 import { roleLabels } from './lib/types';
@@ -312,7 +313,6 @@ function Dashboard() {
   return (
     <div className="page-stack">
       <HeroScene>
-        <span className="eyebrow">{name}</span>
         <h1>Transforme sinais em decisões sólidas.</h1>
         <p>
           A MarketTrace AI usa o perfil da empresa, a memória, as fontes e os documentos para
@@ -325,6 +325,10 @@ function Dashboard() {
           <NavLink className="button button-ghost" to="/chat">
             Conversar com a IA
           </NavLink>
+        </div>
+        <div className="hero-org">
+          <span>Workspace</span>
+          <OrgSignature path={current?.organization.logo_path} name={name} />
         </div>
       </HeroScene>
       <section className="module-grid" aria-label="Áreas do workspace">

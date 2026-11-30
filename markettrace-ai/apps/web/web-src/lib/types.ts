@@ -27,16 +27,30 @@ export type OrganizationInput = {
 };
 
 export const roleLabels: Record<OrgRole, string> = {
-  owner: 'Dono(a)',
-  admin: 'Administrador(a)',
-  member: 'Membro',
-  viewer: 'Leitor(a)',
+  owner: 'Super admin',
+  admin: 'Admin',
+  member: 'Editor',
+  viewer: 'Leitor',
 };
 
-/** Quem pode editar os dados da empresa (espelha a regra de RLS do banco). */
+export const roleDescriptions: Record<OrgRole, string> = {
+  owner: 'Acesso total, inclusive configurar o app, a empresa e a equipe.',
+  admin: 'Aprova a memória, gerencia documentos e análises. Não configura o app.',
+  member:
+    'Gera análises, conversa com a IA, adiciona fontes e documentos. A memória vai para aprovação.',
+  viewer: 'Só consulta o que a equipe já produziu.',
+};
+
+export const roleOrder: OrgRole[] = ['owner', 'admin', 'member', 'viewer'];
+
+export type Invite = { id: string; email: string; role: OrgRole; created_at: string };
+
+/** Quem configura o app: dados da empresa, logomarca e equipe (espelha a RLS do banco). */
 export function canEditOrganization(role: OrgRole | undefined): boolean {
-  return role === 'owner' || role === 'admin';
+  return role === 'owner';
 }
+
+export const canManageTeam = canEditOrganization;
 
 export type MemoryStatus = 'pending' | 'approved' | 'archived';
 export type MemoryItem = {

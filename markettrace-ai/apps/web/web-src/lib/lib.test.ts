@@ -22,12 +22,13 @@ import {
 import { resolveTheme } from './theme';
 import { functionError } from './functions';
 import { friendlyError } from './messages';
-import { canEditOrganization, frameworkOptions } from './types';
+import { teamError } from './team';
+import { canEditOrganization, frameworkOptions, roleLabels } from './types';
 
 describe('canEditOrganization', () => {
-  it('permite apenas dono e administrador', () => {
+  it('permite apenas o Super admin (dono)', () => {
     expect(canEditOrganization('owner')).toBe(true);
-    expect(canEditOrganization('admin')).toBe(true);
+    expect(canEditOrganization('admin')).toBe(false);
     expect(canEditOrganization('member')).toBe(false);
     expect(canEditOrganization('viewer')).toBe(false);
     expect(canEditOrganization(undefined)).toBe(false);
@@ -345,5 +346,22 @@ describe('tema claro e escuro', () => {
     expect(resolveTheme(null, true)).toBe('dark');
     expect(resolveTheme(null, false)).toBe('light');
     expect(resolveTheme('azul', false)).toBe('light');
+  });
+});
+
+describe('equipe', () => {
+  it('nomeia os quatro níveis', () => {
+    expect(Object.values(roleLabels)).toEqual(['Super admin', 'Admin', 'Editor', 'Leitor']);
+  });
+  it('mostra a mensagem em português do banco e traduz o resto', () => {
+    expect(teamError({ message: 'Esta pessoa já faz parte da equipe.', code: '23505' })).toBe(
+      'Esta pessoa já faz parte da equipe.',
+    );
+    expect(teamError({ message: 'Failed to fetch' })).toBe(
+      'Sem conexão com o servidor. Verifique sua internet e tente de novo.',
+    );
+    expect(
+      teamError({ message: 'function public.invite_member does not exist', code: '42883' }),
+    ).toMatch(/0008/);
   });
 });

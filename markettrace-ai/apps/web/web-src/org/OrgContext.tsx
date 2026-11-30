@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthContext';
 import { logoMime, logoPath, validateLogo } from '../lib/files';
 import { friendlyError } from '../lib/messages';
 import { supabase } from '../lib/supabase';
+import { acceptMyInvites } from '../lib/team';
 import type { Member, Membership, Organization, OrganizationInput, OrgRole } from '../lib/types';
 
 type Result = { error: string | null };
@@ -65,6 +66,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       return;
     }
     setLoading(true);
+    await acceptMyInvites();
     const { data, error } = await supabase
       .from('organization_members')
       .select(

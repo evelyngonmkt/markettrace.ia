@@ -49,3 +49,17 @@ export function OrgLogo({ path, name }: { path: string | null | undefined; name:
     return <img className="logo-img" src={url} alt="" onError={() => setBroken(true)} />;
   return <>{name.charAt(0).toUpperCase()}</>;
 }
+
+/** Marca da empresa para vitrines: a logomarca inteira (sobre Papel) ou, sem logo, o nome em texto. */
+export function OrgSignature({ path, name }: { path: string | null | undefined; name: string }) {
+  const url = useLogoUrl(path);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [url]);
+  if (url && !broken)
+    return (
+      <span className="org-signature">
+        <img src={url} alt={name} onError={() => setBroken(true)} />
+      </span>
+    );
+  return <span className="org-signature org-signature-text">{name}</span>;
+}
