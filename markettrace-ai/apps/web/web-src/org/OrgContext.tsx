@@ -53,7 +53,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
   const userId = user?.id ?? null;
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(readStored);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(user));
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
