@@ -4,8 +4,6 @@ import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-rou
 import {
   Activity,
   ArrowRight,
-  BarChart3,
-  BookOpenCheck,
   BrainCircuit,
   Building2,
   CheckCircle2,
@@ -14,11 +12,8 @@ import {
   ClipboardPenLine,
   Database,
   FileText,
-  FlaskConical,
   Gauge,
-  Globe2,
   LayoutDashboard,
-  LockKeyhole,
   LogOut,
   Menu,
   Plus,
@@ -26,18 +21,21 @@ import {
   Settings2,
   ShieldCheck,
   Sparkles,
-  UploadCloud,
-  Users,
   X,
 } from './components/icons';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { RequireAuth, RequireOrganization } from './auth/Gates';
 import { Login } from './auth/Login';
 import { ResetPassword } from './auth/ResetPassword';
-import { Brand, EmptyState, PageIntro, StatusPill } from './components/ui';
+import { Brand, PageIntro, StatusPill } from './components/ui';
+import { supabase } from './lib/supabase';
 import { roleLabels } from './lib/types';
 import { OrgProvider, useOrg } from './org/OrgContext';
 import { Account } from './pages/Account';
+import { Intelligence } from './pages/Intelligence';
+import { Memory } from './pages/Memory';
+import { Reports } from './pages/Reports';
+import { Research } from './pages/Research';
 import { Company, NewCompany } from './pages/Company';
 
 type IconComponent = typeof LayoutDashboard;
@@ -272,8 +270,39 @@ function FlowTrack() {
   );
 }
 
+function useCounts(orgId: string | undefined) {
+  const [counts, setCounts] = useState({ memory: '…', briefs: '…', reports: '…', sources: '…' });
+  useEffect(() => {
+    if (!supabase || !orgId) return;
+    let active = true;
+    const count = async (table: string, approvedOnly = false) => {
+      let query = supabase!
+        .from(table)
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', orgId);
+      if (approvedOnly) query = query.eq('status', 'approved');
+      const { count: n, error } = await query;
+      return error ? '—' : String(n ?? 0);
+    };
+    void Promise.all([
+      count('memory_items', true),
+      count('briefs'),
+      count('reports'),
+      count('research_sources'),
+    ]).then(([memory, briefs, reports, sources]) => {
+      if (active)
+        setCounts({ memory: memory!, briefs: briefs!, reports: reports!, sources: sources! });
+    });
+    return () => {
+      active = false;
+    };
+  }, [orgId]);
+  return counts;
+}
+
 function Dashboard() {
   const { current } = useOrg();
+  const counts = useCounts(current?.organization.id);
   return (
     <div className="page-stack">
       <PageIntro
@@ -332,7 +361,7 @@ function Dashboard() {
             <h2>Uma linha de raciocínio, quatro movimentos.</h2>
           </div>
           <StatusPill tone="violet">
-            <Sparkles size={13} /> Estrutura pronta
+            <Sparkles size={13} /> Ativo
           </StatusPill>
         </div>
         <div className="surface-card flow-card">
@@ -350,8 +379,8 @@ function Dashboard() {
             <span className="card-index">01</span>
           </div>
           <p className="card-description">
-            A inteligência começa quando o desafio de negócio fica claro. A estrutura do brief já
-            está preparada para receber sua primeira pergunta.
+            A inteligência começa quando o desafio de negócio fica claro. Escreva seu primeiro brief
+            e a análise usa o perfil da empresa e a memória aprovada.
           </p>
           <div className="brief-preview">
             <div className="preview-line wide" />
@@ -360,7 +389,7 @@ function Dashboard() {
             <span className="preview-cursor" />
           </div>
           <NavLink className="text-link" to="/intelligence">
-            Ver estrutura do brief <ArrowRight size={15} />
+            Escrever um brief <ArrowRight size={15} />
           </NavLink>
         </div>
         <div className="surface-card status-card">
@@ -374,16 +403,14 @@ function Dashboard() {
           <div className="status-list">
             <StatusRow icon={CheckCircle2} label="Conta e acesso" value="Ativo" tone="green" />
             <StatusRow
-              icon={CheckCircle2}
-              label="Empresa e dados"
-              value="Cadastrada"
+              icon={Database}
+              label="Memória aprovada"
+              value={counts.memory}
               tone="green"
             />
-            <StatusRow
-              icon={Activity}
-              label="Pesquisa, memória e relatórios"
-              value="Próxima entrega"
-            />
+            <StatusRow icon={BrainCircuit} label="Análises feitas" value={counts.briefs} />
+            <StatusRow icon={FileText} label="Relatórios salvos" value={counts.reports} />
+            <StatusRow icon={Search} label="Achados de pesquisa" value={counts.sources} />
           </div>
           <div className="card-footnote">
             <ShieldCheck size={14} /> Sem dados fictícios: tudo aqui vem do seu workspace
@@ -412,362 +439,6 @@ function StatusRow({
       </span>
       <span>{label}</span>
       <strong className={tone}>{value}</strong>
-    </div>
-  );
-}
-
-function Intelligence() {
-  return (
-    <div className="page-stack">
-      <PageIntro
-        eyebrow="Módulo core · 02"
-        title="Inteligência que começa com uma boa pergunta."
-        description="Organize o brief de negócio antes de buscar sinais. Esta tela será o ponto de partida do fluxo principal da MarketTrace AI."
-        action={
-          <StatusPill tone="violet">
-            <FlaskConical size={13} /> Em preparação
-          </StatusPill>
-        }
-      />
-      <section className="intelligence-layout">
-        <div className="surface-card brief-editor">
-          <div className="card-heading">
-            <div>
-              <span className="eyebrow">Brief de negócio</span>
-              <h3>O que você precisa decidir?</h3>
-            </div>
-            <span className="step-count">
-              01 <span>/ 04</span>
-            </span>
-          </div>
-          <p className="card-description">
-            Conte o contexto, a tensão e o resultado que sua empresa precisa alcançar. Quanto melhor
-            a pergunta, melhor a inteligência.
-          </p>
-          <label className="field-label" htmlFor="brief-title">
-            Título do desafio
-          </label>
-          <input
-            id="brief-title"
-            className="field-input"
-            disabled
-            placeholder="Ex.: Entender a queda de conversão no segmento B2B"
-          />
-          <label className="field-label" htmlFor="brief-context">
-            Contexto do negócio
-          </label>
-          <textarea
-            id="brief-context"
-            className="field-input field-textarea"
-            disabled
-            placeholder="A estrutura de entrada do brief estará disponível na próxima etapa."
-          />
-          <div className="editor-footer">
-            <span>
-              <LockKeyhole size={14} /> Entrada de brief ainda não conectada
-            </span>
-            <button className="button button-disabled" disabled>
-              Salvar brief
-            </button>
-          </div>
-        </div>
-        <aside className="surface-card intelligence-aside">
-          <span className="eyebrow">Como funciona</span>
-          <h3>Da pergunta à clareza.</h3>
-          <div className="mini-timeline">
-            <TimelineItem
-              number="01"
-              title="Formule"
-              description="Dê forma ao desafio real."
-              active
-            />
-            <TimelineItem number="02" title="Investigue" description="Cruze sinais do mercado." />
-            <TimelineItem
-              number="03"
-              title="Contextualize"
-              description="Conecte a memória da empresa."
-            />
-            <TimelineItem number="04" title="Decida" description="Receba uma visão fundamentada." />
-          </div>
-          <div className="aside-callout">
-            <Sparkles size={16} />
-            <span>A IA será conectada nas próximas etapas, depois da base de contas e dados.</span>
-          </div>
-        </aside>
-      </section>
-      <section className="surface-card intelligence-preview">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">Qualidade do raciocínio</span>
-            <h3>O resultado começa no enquadramento.</h3>
-          </div>
-          <BrainCircuit size={20} />
-        </div>
-        <div className="quality-grid">
-          <QualityItem icon={TargetIcon} title="Foco" text="Uma decisão clara, sem dispersão." />
-          <QualityItem icon={Globe2} title="Panorama" text="O mercado visto em contexto." />
-          <QualityItem
-            icon={BookOpenCheck}
-            title="Rastreabilidade"
-            text="Fontes e memória no mesmo fio."
-          />
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function TargetIcon({ size = 20 }: { size?: number }) {
-  return (
-    <span className="target-icon" style={{ width: size, height: size }}>
-      <i />
-      <i />
-    </span>
-  );
-}
-
-function TimelineItem({
-  number,
-  title,
-  description,
-  active = false,
-}: {
-  number: string;
-  title: string;
-  description: string;
-  active?: boolean;
-}) {
-  return (
-    <div className={`timeline-item${active ? ' active' : ''}`}>
-      <span className="timeline-number">{number}</span>
-      <div>
-        <strong>{title}</strong>
-        <small>{description}</small>
-      </div>
-    </div>
-  );
-}
-
-function QualityItem({
-  icon: Icon,
-  title,
-  text,
-}: {
-  icon: IconComponent | typeof TargetIcon;
-  title: string;
-  text: string;
-}) {
-  return (
-    <div className="quality-item">
-      <span className="quality-icon">
-        <Icon size={18} />
-      </span>
-      <strong>{title}</strong>
-      <p>{text}</p>
-    </div>
-  );
-}
-
-function Research() {
-  return (
-    <div className="page-stack">
-      <PageIntro
-        eyebrow="Sinais externos · 03"
-        title="Pesquisa que dá contexto ao movimento."
-        description="A área para organizar perguntas de mercado, fontes e sinais que ajudam a validar uma decisão — com transparência sobre o que está conectado."
-        action={
-          <StatusPill>
-            <Search size={13} /> Sem fontes conectadas
-          </StatusPill>
-        }
-      />
-      <section className="research-grid">
-        <div className="surface-card research-start">
-          <div className="research-icon">
-            <Search size={22} />
-          </div>
-          <span className="eyebrow">Nova pesquisa</span>
-          <h3>Qual sinal você quer investigar?</h3>
-          <p>
-            O espaço de pesquisa está desenhado para reunir hipóteses, fontes e achados em um único
-            contexto.
-          </p>
-          <div className="search-field">
-            <Search size={17} />
-            <span>A pesquisa de mercado será configurada em uma próxima entrega</span>
-          </div>
-          <button className="button button-disabled" disabled>
-            <Plus size={16} /> Iniciar pesquisa
-          </button>
-          <span className="disabled-note">
-            <LockKeyhole size={13} /> Coleta e análise ainda não implementadas
-          </span>
-        </div>
-        <div className="surface-card sources-card">
-          <div className="card-heading">
-            <div>
-              <span className="eyebrow">Biblioteca de fontes</span>
-              <h3>Suas referências, em um só lugar.</h3>
-            </div>
-            <Globe2 size={19} />
-          </div>
-          <EmptyState
-            icon={UploadCloud}
-            eyebrow="Nenhuma fonte adicionada"
-            title="A biblioteca ainda está vazia"
-            description="URLs, documentos e outras fontes aparecerão aqui quando a ingestão de dados estiver disponível."
-          />
-        </div>
-      </section>
-      <section className="surface-card research-principles">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">Princípios do módulo</span>
-            <h3>Pesquisa sem ruído, com rastreabilidade.</h3>
-          </div>
-        </div>
-        <div className="principle-grid">
-          <Principle
-            icon={Globe2}
-            title="Panorama"
-            description="Sinais externos organizados por tema e relevância."
-          />
-          <Principle
-            icon={ShieldCheck}
-            title="Confiança"
-            description="A origem da informação acompanha cada achado."
-          />
-          <Principle
-            icon={BarChart3}
-            title="Comparação"
-            description="Padrões e mudanças tornam-se visíveis ao longo do tempo."
-          />
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function Principle({
-  icon: Icon,
-  title,
-  description,
-}: {
-  icon: IconComponent;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="principle">
-      <Icon size={18} />
-      <div>
-        <strong>{title}</strong>
-        <p>{description}</p>
-      </div>
-    </div>
-  );
-}
-
-function Memory() {
-  const memoryAreas = [
-    { icon: Building2, label: 'Empresa', text: 'Posicionamento, objetivos e contexto.' },
-    { icon: Users, label: 'Pessoas', text: 'Times, especialistas e perspectivas.' },
-    { icon: FileText, label: 'Documentos', text: 'Materiais internos e aprendizados.' },
-    { icon: Activity, label: 'Histórico', text: 'Decisões e sinais acumulados.' },
-  ];
-  return (
-    <div className="page-stack">
-      <PageIntro
-        eyebrow="Contexto proprietário · 04"
-        title="A memória que torna cada análise sua."
-        description="Um espaço para preservar o contexto empresarial e fazer com que a inteligência reconheça o que já foi aprendido."
-        action={
-          <StatusPill>
-            <Database size={13} /> Sem memória conectada
-          </StatusPill>
-        }
-      />
-      <section className="memory-banner">
-        <div className="memory-banner-icon">
-          <Database size={24} />
-        </div>
-        <div>
-          <span className="eyebrow">Memória empresarial</span>
-          <h2>Contexto proprietário, no centro da decisão.</h2>
-          <p>
-            A persistência de dados, documentos e conhecimento interno será habilitada em uma
-            próxima entrega.
-          </p>
-        </div>
-        <span className="preparation-stamp">EM PREPARAÇÃO</span>
-      </section>
-      <section className="memory-grid">
-        {memoryAreas.map(({ icon: Icon, label, text }) => (
-          <div className="surface-card memory-card" key={label}>
-            <span className="memory-card-icon">
-              <Icon size={19} />
-            </span>
-            <span className="eyebrow">{label}</span>
-            <h3>{text}</h3>
-            <div className="memory-placeholder">
-              <i />
-              <i />
-              <i />
-            </div>
-            <span className="disabled-note">
-              <LockKeyhole size={13} /> Persistência não implementada
-            </span>
-          </div>
-        ))}
-      </section>
-    </div>
-  );
-}
-
-function Reports() {
-  return (
-    <div className="page-stack">
-      <PageIntro
-        eyebrow="Decisão fundamentada · 05"
-        title="Relatórios que fecham o ciclo."
-        description="Quando brief, pesquisa e memória estiverem conectados, esta será a camada para transformar evidência em recomendação acionável."
-        action={
-          <StatusPill tone="violet">
-            <FileText size={13} /> Estrutura pronta
-          </StatusPill>
-        }
-      />
-      <section className="surface-card reports-empty">
-        <div className="report-orbit">
-          <FileText size={25} />
-        </div>
-        <span className="eyebrow">Seu acervo estratégico</span>
-        <h2>Nenhum relatório ainda.</h2>
-        <p>
-          Os relatórios aparecerão aqui com a pergunta de negócio, fontes consultadas, contexto
-          utilizado e uma recomendação rastreável.
-        </p>
-        <div className="report-anatomy">
-          <span>
-            <ClipboardPenLine size={15} /> Brief
-          </span>
-          <span>
-            <Search size={15} /> Evidências
-          </span>
-          <span>
-            <Database size={15} /> Contexto
-          </span>
-          <span>
-            <CheckCircle2 size={15} /> Recomendação
-          </span>
-        </div>
-        <button className="button button-disabled" disabled>
-          <Plus size={16} /> Novo relatório
-        </button>
-        <span className="disabled-note">
-          <LockKeyhole size={13} /> Geração de relatórios ainda não implementada
-        </span>
-      </section>
     </div>
   );
 }

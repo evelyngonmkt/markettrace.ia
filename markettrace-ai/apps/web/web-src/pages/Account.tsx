@@ -39,15 +39,9 @@ export function Account() {
     if (!supabase || !userId) return;
     setBusy(true);
     setNameMsg(null);
-    const { data, error } = await supabase
-      .from('profiles')
-      .update({ full_name: name.trim() === '' ? null : name.trim() })
-      .eq('id', userId)
-      .select('id');
+    const { error } = await supabase.rpc('save_profile', { p_full_name: name });
     setBusy(false);
     if (error) setNameMsg({ tone: 'error', text: friendlyError(error) });
-    else if (!data || data.length === 0)
-      setNameMsg({ tone: 'error', text: 'Não foi possível salvar o perfil.' });
     else setNameMsg({ tone: 'info', text: 'Nome salvo.' });
   };
 

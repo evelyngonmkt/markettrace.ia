@@ -28,3 +28,14 @@ describe('friendlyError', () => {
     );
   });
 });
+
+describe('permissões de conteúdo', () => {
+  it('só dono, admin e membro contribuem; só dono e admin aprovam', async () => {
+    const { canContribute, canApproveMemory } = await import('./types');
+    expect(canContribute('member')).toBe(true);
+    expect(canContribute('viewer')).toBe(false);
+    expect(canApproveMemory('admin')).toBe(true);
+    expect(canApproveMemory('member')).toBe(false);
+    expect(canApproveMemory(undefined)).toBe(false);
+  });
+});
