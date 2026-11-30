@@ -1624,10 +1624,7 @@ select.field-input {
   align-items: center;
   justify-content: center;
   min-height: 52px;
-  padding: 8px 20px;
-  border-radius: 12px;
-  background: #f4f0e8;
-  color: #14201c;
+  color: #f4f0e8;
   font-weight: 600;
   font-size: 17px;
 }

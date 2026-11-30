@@ -1,3 +1,4 @@
+import { AI_NAME } from '../lib/brand';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
@@ -125,7 +126,7 @@ export function Intelligence() {
       <PageIntro
         eyebrow="Inteligência"
         title="Do brief à recomendação."
-        description="Pergunte à MarketTrace AI. Ela usa o perfil da empresa, a memória aprovada, as fontes e os documentos (como o manual da marca), aplica métodos como PDCA e 5W2H e não inventa dados de mercado."
+        description="Pergunte à Trace, a IA da MarketTrace. Ela usa o perfil da empresa, a memória aprovada, as fontes e os documentos (como o manual da marca), aplica métodos como PDCA e 5W2H e não inventa dados de mercado."
         action={
           <StatusPill tone="violet">
             {briefs?.length ?? 0} {briefs?.length === 1 ? 'análise' : 'análises'}
@@ -256,8 +257,7 @@ export function Intelligence() {
             <>
               <Markdown text={selected.result_markdown} />
               <p className="muted-line">
-                Gerado por {selected.model ?? 'modelo configurado'}. Confira os dados antes de
-                decidir: a IA não consulta a internet.
+                {AI_NAME} pode cometer erros. Confira as informações importantes.
               </p>
               {contribute && (
                 <div className="report-save">

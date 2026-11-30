@@ -1,3 +1,4 @@
+import { AI_NAME } from '../lib/brand';
 import {
   useCallback,
   useEffect,
@@ -228,9 +229,7 @@ export function Chat() {
           )}
           {messages.map((message) => (
             <div key={message.id} data-msg={message.id} className={`chat-msg ${message.role}`}>
-              <span className="chat-who">
-                {message.role === 'user' ? 'Você' : 'MarketTrace AI'}
-              </span>
+              <span className="chat-who">{message.role === 'user' ? 'Você' : AI_NAME}</span>
               {message.role === 'assistant' ? (
                 <Markdown text={message.content} />
               ) : (
@@ -240,7 +239,7 @@ export function Chat() {
           ))}
           {busy && (
             <div className="chat-msg assistant">
-              <span className="chat-who">MarketTrace AI</span>
+              <span className="chat-who">{AI_NAME}</span>
               <p className="muted-line">Pensando… pode levar alguns segundos.</p>
             </div>
           )}

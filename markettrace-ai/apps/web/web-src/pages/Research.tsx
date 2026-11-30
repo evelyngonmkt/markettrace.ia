@@ -1,3 +1,4 @@
+import { AI_NAME } from '../lib/brand';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
@@ -254,8 +255,7 @@ export function Research() {
                     </summary>
                     <Markdown text={item.analysis_markdown} />
                     <p className="muted-line">
-                      Gerada por {item.analysis_model ?? 'modelo configurado'} a partir do texto da
-                      página. Confira a fonte antes de decidir.
+                      {AI_NAME} pode cometer erros. Confira as informações importantes.
                     </p>
                   </details>
                 )}
