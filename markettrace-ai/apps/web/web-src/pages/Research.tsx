@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
+import { DiagnosticsCard } from '../components/DiagnosticsCard';
 import { Markdown } from '../components/Markdown';
 import { Search } from '../components/icons';
 import { EmptyState, FormMessage, PageIntro, StatusPill } from '../components/ui';
@@ -166,7 +167,12 @@ export function Research() {
                 onChange={(e) => setFinding(e.target.value)}
                 placeholder="O que você já sabe sobre esta fonte. Cite números só se estiverem nela."
               />
-              {error && <FormMessage tone="error">{error}</FormMessage>}
+              {error && (
+                <>
+                  <FormMessage tone="error">{error}</FormMessage>
+                  <DiagnosticsCard compact />
+                </>
+              )}
               {notice && <FormMessage tone="info">{notice}</FormMessage>}
               <button
                 className="button button-primary form-submit"

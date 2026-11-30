@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
+import { DiagnosticsCard } from '../components/DiagnosticsCard';
 import { LogOut } from '../components/icons';
 import { FormMessage, PageIntro } from '../components/ui';
 import { friendlyError, MIN_PASSWORD } from '../lib/messages';
@@ -138,6 +139,9 @@ export function Account() {
             <LogOut size={16} /> Sair da conta
           </button>
         </div>
+      </section>
+      <section>
+        <DiagnosticsCard />
       </section>
     </div>
   );

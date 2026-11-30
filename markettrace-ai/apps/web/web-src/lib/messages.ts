@@ -34,6 +34,14 @@ export function friendlyError(
     return 'Este tipo de arquivo não é permitido.';
   if (text.includes('already exists') && text.includes('resource'))
     return 'Já existe um arquivo com este nome. Tente de novo.';
+  if (
+    ['42P01', '42703', 'PGRST204', 'PGRST205'].includes(error?.code ?? '') ||
+    text.includes('could not find the') ||
+    (text.includes('column') && text.includes('does not exist'))
+  )
+    return 'O banco ainda não recebeu uma atualização desta versão. Abra Conta → Verificar sistema para ver qual SQL rodar.';
+  if (error?.code === '23502' && text.includes('finding'))
+    return 'Para registrar só o link, o banco precisa da atualização 0005. Abra Conta → Verificar sistema.';
   if (error?.code === '23514') return 'Confira os campos: algum valor está fora do permitido.';
   return 'Não foi possível concluir. Tente novamente.';
 }

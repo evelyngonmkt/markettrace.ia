@@ -179,6 +179,15 @@ describe('extract-document', () => {
   });
 });
 
+describe('ping', () => {
+  it('responde ok para usuário autenticado e não toca no documento', async () => {
+    const { store } = makeStore({});
+    const res = await call(store, okPdf, { ping: true });
+    expect(await res.json()).toMatchObject({ ok: true, function: 'extract-document' });
+    expect(store.download).not.toHaveBeenCalled();
+  });
+});
+
 describe('makePdfExtractor', () => {
   it('encadeia getDocumentProxy e extractText da biblioteca', async () => {
     const getDocumentProxy = vi.fn(async () => ({ proxy: true }));

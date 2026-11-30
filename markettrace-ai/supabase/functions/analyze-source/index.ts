@@ -422,11 +422,20 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const user = await store.getUser(jwt);
   if (!user) return json(env, 401, { error: 'Sessão inválida ou expirada. Entre novamente.' });
 
-  let body: { source_id?: unknown };
+  let body: { source_id?: unknown; ping?: unknown };
   try {
     body = await req.json();
   } catch {
     return json(env, 400, { error: 'Pedido inválido.' });
+  }
+  if (body.ping === true) {
+    const missing = (['AI_BASE_URL', 'AI_API_KEY', 'AI_MODEL'] as const).filter((k) => !env[k]);
+    return json(env, 200, {
+      ok: true,
+      function: 'analyze-source',
+      ai_configured: missing.length === 0,
+      missing_secrets: missing,
+    });
   }
   const sourceId = typeof body.source_id === 'string' ? body.source_id : '';
   if (!UUID.test(sourceId)) return json(env, 400, { error: 'Fonte inválida.' });
@@ -528,8 +537,7 @@ type DenoLike = {
 };
 
 async function createSupabaseStore(): Promise<Store> {
-  const specifier = 'npm:@supabase/supabase-js@2';
-  const { createClient } = await import(/* @vite-ignore */ specifier);
+  const { createClient } = await import('npm:@supabase/supabase-js@2');
   const denoEnv = (globalThis as unknown as DenoLike).Deno!.env;
   const url = denoEnv.get('SUPABASE_URL') as string;
   const anon = denoEnv.get('SUPABASE_ANON_KEY') as string;

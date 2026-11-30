@@ -273,12 +273,11 @@ export function Memory() {
       </section>
       <section>
         <DocumentsPanel
-          kind="brand_manual"
-          eyebrow="Identidade"
-          title="Manual da marca"
-          description="Anexe o manual da marca em PDF, texto ou imagem. PDFs e textos são lidos e a IA passa a seguir o tom de voz e as diretrizes. Imagens ficam anexadas, mas a IA ainda não lê o conteúdo delas."
-          emptyTitle="Anexe o manual da marca"
-          emptyDescription="Dono(a) e administradores podem anexar. A IA usa o texto nas análises."
+          eyebrow="Documentos"
+          title="Documentos da empresa"
+          description="Anexe o manual da marca, planos e projetos em andamento (como um 5W2H), briefings e apresentações. PDFs e textos são lidos e a IA passa a considerá-los. Imagens ficam anexadas, mas a IA ainda não lê o conteúdo delas."
+          emptyTitle="Anexe o primeiro documento"
+          emptyDescription="Qualquer pessoa que edita pode anexar; o manual da marca é só para dono(a) e administradores."
         />
       </section>
     </div>

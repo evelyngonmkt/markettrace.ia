@@ -349,10 +349,9 @@ export function Reports() {
       </section>
       <section>
         <DocumentsPanel
-          kind="reference"
           eyebrow="Biblioteca"
-          title="Documentos de apoio"
-          description="Anexe PDFs e textos (planos, briefings, apresentações). O texto lido é usado pela IA nas análises; você pode desligar um documento da IA quando quiser."
+          title="Documentos da empresa"
+          description="Os mesmos documentos da página Memória: manual da marca, planos e projetos em andamento. O texto lido é usado pela IA; você pode desligar um documento da IA quando quiser."
           emptyTitle="Nenhum documento anexado"
           emptyDescription="Anexe o primeiro arquivo para a IA considerar."
         />

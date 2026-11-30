@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
+import { DiagnosticsCard } from '../components/DiagnosticsCard';
 import { Markdown } from '../components/Markdown';
 import { BrainCircuit } from '../components/icons';
 import { EmptyState, FormMessage, PageIntro, StatusPill } from '../components/ui';
@@ -9,6 +10,33 @@ import { friendlyError } from '../lib/messages';
 import { supabase } from '../lib/supabase';
 import { canContribute, frameworkOptions, type Brief } from '../lib/types';
 import { useOrg } from '../org/OrgContext';
+
+const STARTERS: { label: string; framework: string; question: string }[] = [
+  {
+    label: 'Ideias de conteúdo da semana',
+    framework: '',
+    question:
+      'Me dê 10 ideias de conteúdo para esta semana (formatos, ganchos e chamadas), alinhadas ao tom de voz e aos objetivos da empresa.',
+  },
+  {
+    label: 'Plano 5W2H do mês',
+    framework: '5w2h',
+    question:
+      'Monte um plano de ação 5W2H para o próximo mês, considerando os projetos que já estão em andamento nos documentos.',
+  },
+  {
+    label: 'Diagnóstico de posicionamento',
+    framework: 'posicionamento',
+    question:
+      'Avalie o posicionamento atual da marca e proponha como ocupar um espaço mais claro frente aos concorrentes.',
+  },
+  {
+    label: 'Melhorar a experiência do cliente',
+    framework: 'cx',
+    question:
+      'Mapeie a jornada do cliente, aponte os maiores atritos e proponha melhorias priorizadas.',
+  },
+];
 
 const COLUMNS = 'id, question, context, status, result_markdown, error_message, model, created_at';
 
@@ -107,6 +135,22 @@ export function Intelligence() {
             <p className="muted-line">Seu papel é somente leitura nesta empresa.</p>
           ) : (
             <form onSubmit={(event) => void run(event)}>
+              <span className="field-label">Comece por um atalho</span>
+              <div className="chip-row">
+                {STARTERS.map((starter) => (
+                  <button
+                    key={starter.label}
+                    type="button"
+                    className="chip"
+                    onClick={() => {
+                      setFramework(starter.framework);
+                      setQuestion(starter.question);
+                    }}
+                  >
+                    {starter.label}
+                  </button>
+                ))}
+              </div>
               <label className="field-label" htmlFor="brief-framework">
                 Método (opcional)
               </label>
@@ -150,7 +194,12 @@ export function Intelligence() {
                 onChange={(e) => setContext(e.target.value)}
                 placeholder="Dados, restrições, prazos ou resultados anteriores relevantes para esta pergunta."
               />
-              {error && <FormMessage tone="error">{error}</FormMessage>}
+              {error && (
+                <>
+                  <FormMessage tone="error">{error}</FormMessage>
+                  <DiagnosticsCard compact />
+                </>
+              )}
               <button className="button button-primary form-submit" disabled={busy}>
                 {busy ? 'Analisando… pode levar até 1 minuto' : 'Gerar análise'}
               </button>

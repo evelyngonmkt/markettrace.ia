@@ -318,3 +318,39 @@ describe('métodos de gestão e documentos', () => {
     expect(bad.status).toBe(400);
   });
 });
+
+describe('diagnóstico (ping)', () => {
+  it('informa secrets ausentes sem expor valores e exige sessão', async () => {
+    const { store } = fakeStore();
+    const res = await handle(request({ ping: true }), { store, env: { AI_API_KEY: 'segredo' } });
+    const body = await res.json();
+    expect(body).toMatchObject({ ok: true, ai_configured: false });
+    expect(body.missing_secrets).toEqual(['AI_BASE_URL', 'AI_MODEL']);
+    expect(JSON.stringify(body)).not.toContain('segredo');
+    const anon = await handle(request({ ping: true }, {}), { store, env });
+    expect(anon.status).toBe(401);
+  });
+
+  it('probe_model testa o provedor e devolve só o motivo curto', async () => {
+    const { store } = fakeStore();
+    const okFetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), {
+          status: 200,
+        }),
+    );
+    const good = await handle(request({ ping: true, probe_model: true }), {
+      store,
+      env,
+      fetchFn: okFetch as unknown as typeof fetch,
+    });
+    expect((await good.json()).model_ok).toBe(true);
+    const badFetch = vi.fn(async () => new Response('{"error":"chave"}', { status: 401 }));
+    const bad = await handle(request({ ping: true, probe_model: true }), {
+      store,
+      env,
+      fetchFn: badFetch as unknown as typeof fetch,
+    });
+    expect(await bad.json()).toMatchObject({ model_ok: false, model_error: 'HTTP 401' });
+  });
+});

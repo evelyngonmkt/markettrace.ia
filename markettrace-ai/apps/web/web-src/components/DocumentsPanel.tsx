@@ -34,15 +34,19 @@ function statusPill(doc: DocumentRecord) {
   }
 }
 
+export const kindLabels: Record<DocumentKind, string> = {
+  brand_manual: 'Manual da marca',
+  reference: 'Projeto ou apoio',
+  report_source: 'Importado',
+};
+
 export function DocumentsPanel({
-  kind,
   eyebrow,
   title,
   description,
   emptyTitle,
   emptyDescription,
 }: {
-  kind: DocumentKind;
   eyebrow: string;
   title: string;
   description: string;
@@ -59,7 +63,9 @@ export function DocumentsPanel({
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const canUpload = kind === 'brand_manual' ? canApproveMemory(role) : canContribute(role);
+  const canUpload = canContribute(role);
+  const [uploadKind, setUploadKind] = useState<DocumentKind>('reference');
+  const canManual = canApproveMemory(role);
   const canChange = (doc: DocumentRecord) =>
     canApproveMemory(role) ||
     (doc.created_by === user?.id && doc.kind !== 'brand_manual' && canContribute(role));
@@ -70,11 +76,11 @@ export function DocumentsPanel({
       .from('documents')
       .select(DOCUMENT_COLUMNS)
       .eq('organization_id', orgId)
-      .eq('kind', kind)
+      .in('kind', ['brand_manual', 'reference'])
       .order('created_at', { ascending: false });
     if (err) setError(friendlyError(err));
     else setDocs((data ?? []) as DocumentRecord[]);
-  }, [orgId, kind]);
+  }, [orgId]);
 
   useEffect(() => {
     setDocs(null);
@@ -90,7 +96,12 @@ export function DocumentsPanel({
     setBusy(true);
     setError(null);
     setInfo(null);
-    const result = await uploadDocument({ orgId, userId: user.id, file, kind });
+    const result = await uploadDocument({
+      orgId,
+      userId: user.id,
+      file,
+      kind: canManual ? uploadKind : 'reference',
+    });
     setBusy(false);
     if (result.error) setError(result.error);
     else if (result.warning)
@@ -144,6 +155,24 @@ export function DocumentsPanel({
             hidden
             onChange={(event) => void onFile(event)}
           />
+          {canManual && (
+            <>
+              <label className="field-label" htmlFor="doc-kind">
+                Tipo do documento
+              </label>
+              <select
+                id="doc-kind"
+                className="field-input"
+                value={uploadKind}
+                onChange={(e) => setUploadKind(e.target.value as DocumentKind)}
+              >
+                <option value="reference">
+                  Projeto, plano ou documento de apoio (ex.: 5W2H em andamento)
+                </option>
+                <option value="brand_manual">Manual da marca</option>
+              </select>
+            </>
+          )}
           <button
             type="button"
             className="button button-primary"
@@ -176,7 +205,8 @@ export function DocumentsPanel({
               {statusPill(doc)}
             </div>
             <small className="muted-line">
-              {formatBytes(doc.size_bytes)} · {new Date(doc.created_at).toLocaleDateString('pt-BR')}
+              {kindLabels[doc.kind]} · {formatBytes(doc.size_bytes)} ·{' '}
+              {new Date(doc.created_at).toLocaleDateString('pt-BR')}
               {doc.extraction_status === 'done' && !doc.use_in_ai ? ' · fora da IA' : ''}
             </small>
             {doc.extraction_error && doc.extraction_status !== 'done' && (

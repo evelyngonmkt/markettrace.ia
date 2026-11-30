@@ -9,6 +9,8 @@ import {
   validateDocument,
   validateLogo,
 } from './files';
+import { aiChecks, dbCheck, functionCheck } from './diagnostics';
+import { functionError } from './functions';
 import { friendlyError } from './messages';
 import { canEditOrganization, frameworkOptions } from './types';
 
@@ -105,5 +107,84 @@ describe('métodos da IA', () => {
     expect(new Set(ids).size).toBe(13);
     expect(ids).toContain('5w2h');
     expect(ids).toContain('brand_equity');
+  });
+});
+
+describe('diagnóstico', () => {
+  const base = { id: 'x', group: 'Banco de dados' as const, label: 'x' };
+
+  it('coluna ou tabela ausente vira instrução de SQL', () => {
+    expect(dbCheck(base, null, 'rode').status).toBe('ok');
+    const missing = dbCheck(
+      base,
+      { code: 'PGRST204', message: "Could not find the 'analysis_status' column" },
+      'Rode o 0005',
+    );
+    expect(missing).toMatchObject({ status: 'fail', fix: 'Rode o 0005' });
+    expect(
+      dbCheck(base, { code: '42P01', message: 'relation does not exist' }, 'r').detail,
+    ).toMatch(/atualizar o banco/);
+    expect(dbCheck(base, { code: '57014', message: 'timeout' }, 'r').detail).toMatch(/erro/);
+  });
+
+  it('classifica funções: ausente, falhou ao iniciar, recusada e inacessível', () => {
+    expect(functionCheck('run-brief', 'x', { kind: 'ok', data: {} }).status).toBe('ok');
+    expect(functionCheck('run-brief', 'x', { kind: 'missing' }).detail).toMatch(/Não existe/);
+    expect(functionCheck('run-brief', 'x', { kind: 'crash', status: 500 }).fix).toMatch(/Logs/);
+    expect(
+      functionCheck('run-brief', 'x', { kind: 'refused', status: 401, message: 'Sessão' }).detail,
+    ).toMatch(/401/);
+    expect(functionCheck('run-brief', 'x', { kind: 'unreachable' }).fix).toMatch(/Edge Functions/);
+  });
+
+  it('interpreta secrets e o teste do modelo', () => {
+    const miss = aiChecks({
+      kind: 'ok',
+      data: { ai_configured: false, missing_secrets: ['AI_API_KEY'] },
+    });
+    expect(miss[0]!.detail).toContain('AI_API_KEY');
+    expect(aiChecks({ kind: 'ok', data: { ai_configured: true, model_ok: true } })[0]!.status).toBe(
+      'ok',
+    );
+    expect(
+      aiChecks({
+        kind: 'ok',
+        data: { ai_configured: true, model_ok: false, model_error: 'HTTP 401' },
+      })[0]!.fix,
+    ).toMatch(/chave/);
+    expect(
+      aiChecks({
+        kind: 'ok',
+        data: { ai_configured: true, model_ok: false, model_error: 'HTTP 404' },
+      })[0]!.fix,
+    ).toMatch(/AI_MODEL/);
+    expect(aiChecks({ kind: 'missing' })).toEqual([]);
+  });
+});
+
+describe('functionError', () => {
+  const http = (status: number, body: string) => ({
+    name: 'FunctionsHttpError',
+    context: new Response(body, { status }),
+  });
+  it('usa a mensagem da própria função quando existe', async () => {
+    expect(await functionError(http(429, '{"error":"Limite diário"}'))).toBe('Limite diário');
+  });
+  it('explica função inexistente, falha interna e rede', async () => {
+    expect(await functionError(http(404, '{"code":"NOT_FOUND"}'))).toMatch(/não foi encontrada/);
+    expect(await functionError(http(500, 'Internal Server Error'))).toMatch(/falhou ao iniciar/);
+    expect(await functionError({ name: 'FunctionsFetchError' })).toMatch(/Verificar sistema/);
+    expect(await functionError(new Error('x'), 'padrão')).toBe('padrão');
+  });
+});
+
+describe('friendlyError (banco desatualizado)', () => {
+  it('orienta a rodar o SQL quando falta coluna', () => {
+    expect(
+      friendlyError({ code: 'PGRST204', message: "Could not find the 'analysis_status' column" }),
+    ).toMatch(/Verificar sistema/);
+    expect(friendlyError({ code: '23502', message: 'null value in column "finding"' })).toMatch(
+      /0005/,
+    );
   });
 });

@@ -313,3 +313,15 @@ describe('buildMessages', () => {
     expect(messages[1]!.content.length).toBeLessThan(30_000);
   });
 });
+
+describe('diagnóstico (ping)', () => {
+  it('informa se a IA está configurada sem expor valores', async () => {
+    const res = await handle(req({ ping: true }), {
+      store: fakeStore().store,
+      env: { AI_API_KEY: 'segredo' },
+    });
+    const body = await res.json();
+    expect(body).toMatchObject({ ok: true, ai_configured: false });
+    expect(JSON.stringify(body)).not.toContain('segredo');
+  });
+});

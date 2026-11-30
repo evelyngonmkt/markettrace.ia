@@ -110,12 +110,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const user = await store.getUser(jwt);
   if (!user) return json(env, 401, { error: 'Sessão inválida ou expirada. Entre novamente.' });
 
-  let body: { document_id?: unknown };
+  let body: { document_id?: unknown; ping?: unknown };
   try {
     body = await req.json();
   } catch {
     return json(env, 400, { error: 'Pedido inválido.' });
   }
+  if (body.ping === true) return json(env, 200, { ok: true, function: 'extract-document' });
   const documentId = typeof body.document_id === 'string' ? body.document_id : '';
   if (!UUID.test(documentId)) return json(env, 400, { error: 'Documento inválido.' });
 
@@ -224,8 +225,7 @@ type DenoLike = {
 };
 
 async function createSupabaseStore(): Promise<Store> {
-  const specifier = 'npm:@supabase/supabase-js@2';
-  const { createClient } = await import(/* @vite-ignore */ specifier);
+  const { createClient } = await import('npm:@supabase/supabase-js@2');
   const denoEnv = (globalThis as unknown as DenoLike).Deno!.env;
   const url = denoEnv.get('SUPABASE_URL') as string;
   const anon = denoEnv.get('SUPABASE_ANON_KEY') as string;
@@ -271,8 +271,7 @@ async function createSupabaseStore(): Promise<Store> {
 const maybeDeno = (globalThis as unknown as DenoLike).Deno;
 if (maybeDeno?.serve) {
   let storePromise: Promise<Store> | null = null;
-  const pdfSpecifier = 'npm:unpdf';
-  const pdf = makePdfExtractor(() => import(/* @vite-ignore */ pdfSpecifier));
+  const pdf = makePdfExtractor(() => import('npm:unpdf'));
   maybeDeno.serve((req: Request) => {
     const env: Env = { ALLOWED_ORIGIN: maybeDeno.env.get('ALLOWED_ORIGIN') };
     storePromise ??= createSupabaseStore();
