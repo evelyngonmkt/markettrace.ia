@@ -2,17 +2,13 @@ import { useEffect, useState } from 'react';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 
 import {
-  Activity,
   ArrowRight,
   BrainCircuit,
   Building2,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
-  ClipboardPenLine,
   Database,
   FileText,
-  Gauge,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -20,8 +16,6 @@ import {
   Plus,
   Search,
   Settings2,
-  ShieldCheck,
-  Sparkles,
   X,
 } from './components/icons';
 import { AuthProvider, useAuth } from './auth/AuthContext';
@@ -29,7 +23,9 @@ import { RequireAuth, RequireOrganization } from './auth/Gates';
 import { Login } from './auth/Login';
 import { ResetPassword } from './auth/ResetPassword';
 import { OrgLogo } from './components/OrgLogo';
-import { Brand, PageIntro, StatusPill } from './components/ui';
+import { ThemeToggle } from './components/ThemeToggle';
+import { HeroScene } from './components/HeroScene';
+import { Brand } from './components/ui';
 import { supabase } from './lib/supabase';
 import { roleLabels } from './lib/types';
 import { OrgProvider, useOrg } from './org/OrgContext';
@@ -203,11 +199,8 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
         </div>
       </div>
       <div className="topbar-actions">
-        {current && (
-          <span className="environment-chip">
-            <i /> {roleLabels[current.role]}
-          </span>
-        )}
+        {current && <span className="environment-chip">{roleLabels[current.role]}</span>}
+        <ThemeToggle />
         <NavLink className="profile-chip" to="/settings" aria-label="Minha conta">
           <span className="profile-avatar">{label.charAt(0).toUpperCase()}</span>
           <span className="profile-name">{label}</span>
@@ -235,42 +228,6 @@ function AppShell() {
           <Outlet />
         </main>
       </div>
-    </div>
-  );
-}
-
-function FlowTrack() {
-  const steps = [
-    {
-      label: 'Brief de negócio',
-      caption: 'Ponto de partida',
-      icon: ClipboardPenLine,
-      state: 'active',
-    },
-    { label: 'Pesquisa', caption: 'Sinais externos', icon: Search, state: 'next' },
-    { label: 'Contexto', caption: 'Memória da empresa', icon: Database, state: 'next' },
-    { label: 'Relatório', caption: 'Decisão fundamentada', icon: FileText, state: 'next' },
-  ];
-
-  return (
-    <div className="flow-track">
-      {steps.map((step, index) => {
-        const Icon = step.icon;
-        return (
-          <div className="flow-step-wrap" key={step.label}>
-            <div className={`flow-step ${step.state}`}>
-              <span className="flow-icon">
-                <Icon size={18} />
-              </span>
-              <span className="flow-copy">
-                <strong>{step.label}</strong>
-                <small>{step.caption}</small>
-              </span>
-            </div>
-            {index < steps.length - 1 && <span className="flow-line" />}
-          </div>
-        );
-      })}
     </div>
   );
 }
@@ -308,142 +265,84 @@ function useCounts(orgId: string | undefined) {
 function Dashboard() {
   const { current } = useOrg();
   const counts = useCounts(current?.organization.id);
+  const name = current?.organization.name ?? 'sua empresa';
+  const modules: { to: string; icon: IconComponent; title: string; text: string; meta?: string }[] =
+    [
+      {
+        to: '/intelligence',
+        icon: BrainCircuit,
+        title: 'Inteligência',
+        text: 'Descreva um desafio e receba uma análise estruturada, com métodos como PDCA e 5W2H.',
+        meta: `${counts.briefs} análises`,
+      },
+      {
+        to: '/chat',
+        icon: MessageSquare,
+        title: 'Conversa',
+        text: 'Converse com a IA sobre estratégia, ideias de conteúdo e os documentos da empresa.',
+      },
+      {
+        to: '/research',
+        icon: Search,
+        title: 'Pesquisa de mercado',
+        text: 'Registre fontes por link e peça à IA para analisar o que elas dizem.',
+        meta: `${counts.sources} fontes`,
+      },
+      {
+        to: '/memory',
+        icon: Database,
+        title: 'Memória empresarial',
+        text: 'Guarde o que a IA deve saber sobre a marca e anexe manuais e projetos.',
+        meta: `${counts.memory} itens aprovados`,
+      },
+      {
+        to: '/reports',
+        icon: FileText,
+        title: 'Relatórios',
+        text: 'Salve análises, importe documentos e mantenha tudo em um só lugar.',
+        meta: `${counts.reports} relatórios`,
+      },
+      {
+        to: '/company',
+        icon: Building2,
+        title: 'Empresa e equipe',
+        text: 'Perfil, logomarca e quem tem acesso ao workspace.',
+      },
+    ];
   return (
     <div className="page-stack">
-      <PageIntro
-        eyebrow="Visão geral · 01"
-        title="Transforme sinais em decisões sólidas."
-        description="A MarketTrace AI organiza o caminho entre o seu desafio de negócio, o mercado e uma recomendação fundamentada."
-        action={
-          <NavLink className="button button-quiet" to="/intelligence">
-            <Sparkles size={16} /> Explorar inteligência <ArrowRight size={16} />
+      <HeroScene>
+        <span className="eyebrow">{name}</span>
+        <h1>Transforme sinais em decisões sólidas.</h1>
+        <p>
+          A MarketTrace AI usa o perfil da empresa, a memória, as fontes e os documentos para
+          analisar, orientar e responder, sem inventar dados.
+        </p>
+        <div className="home-actions">
+          <NavLink className="button button-signal" to="/intelligence">
+            Gerar análise <ArrowRight size={16} />
           </NavLink>
-        }
-      />
-
-      <section className="hero-panel">
-        <div className="hero-orbit orbit-one" />
-        <div className="hero-orbit orbit-two" />
-        <div className="hero-copy">
-          <div className="hero-label">
-            <span className="live-dot" /> {current?.organization.name ?? 'Seu workspace'} está
-            pronto para começar
-          </div>
-          <h2>
-            Do primeiro <span>brief</span> ao próximo movimento.
-          </h2>
-          <p>
-            Conecte intenção, evidência e contexto em um único fluxo de inteligência estratégica.
-          </p>
-          <NavLink className="button button-primary" to="/intelligence">
-            Conhecer o fluxo <ArrowRight size={16} />
+          <NavLink className="button button-ghost" to="/chat">
+            Conversar com a IA
           </NavLink>
         </div>
-        <div className="hero-signal">
-          <div className="signal-header">
-            <span>MAPA DE INTELIGÊNCIA</span>
-            <Activity size={15} />
-          </div>
-          <div className="signal-lines">
-            <i />
-            <i />
-            <i />
-            <i />
-          </div>
-          <div className="signal-footer">
-            <span>Brief</span>
-            <span>Research</span>
-            <span>Context</span>
-            <span>Report</span>
-          </div>
-        </div>
+      </HeroScene>
+      <section className="module-grid" aria-label="Áreas do workspace">
+        {modules.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink className="module-card" to={item.to} key={item.to}>
+              <span className="module-icon">
+                <Icon size={18} strokeWidth={1.8} />
+              </span>
+              <strong>{item.title}</strong>
+              <p>{item.text}</p>
+              {item.meta && <small>{item.meta}</small>}
+            </NavLink>
+          );
+        })}
       </section>
-
-      <section className="section-block">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">Fluxo principal</span>
-            <h2>Uma linha de raciocínio, quatro movimentos.</h2>
-          </div>
-          <StatusPill tone="violet">
-            <Sparkles size={13} /> Ativo
-          </StatusPill>
-        </div>
-        <div className="surface-card flow-card">
-          <FlowTrack />
-        </div>
-      </section>
-
-      <section className="dashboard-columns">
-        <div className="surface-card workspace-card">
-          <div className="card-heading">
-            <div>
-              <span className="eyebrow">Próximo movimento</span>
-              <h3>Comece pelo contexto certo.</h3>
-            </div>
-            <span className="card-index">01</span>
-          </div>
-          <p className="card-description">
-            A inteligência começa quando o desafio de negócio fica claro. Escreva seu primeiro brief
-            e a análise usa o perfil da empresa e a memória aprovada.
-          </p>
-          <div className="brief-preview">
-            <div className="preview-line wide" />
-            <div className="preview-line" />
-            <div className="preview-line short" />
-            <span className="preview-cursor" />
-          </div>
-          <NavLink className="text-link" to="/intelligence">
-            Escrever um brief <ArrowRight size={15} />
-          </NavLink>
-        </div>
-        <div className="surface-card status-card">
-          <div className="card-heading">
-            <div>
-              <span className="eyebrow">Status do workspace</span>
-              <h3>O que está conectado?</h3>
-            </div>
-            <Gauge size={19} />
-          </div>
-          <div className="status-list">
-            <StatusRow icon={CheckCircle2} label="Conta e acesso" value="Ativo" tone="green" />
-            <StatusRow
-              icon={Database}
-              label="Memória aprovada"
-              value={counts.memory}
-              tone="green"
-            />
-            <StatusRow icon={BrainCircuit} label="Análises feitas" value={counts.briefs} />
-            <StatusRow icon={FileText} label="Relatórios salvos" value={counts.reports} />
-            <StatusRow icon={Search} label="Achados de pesquisa" value={counts.sources} />
-          </div>
-          <div className="card-footnote">
-            <ShieldCheck size={14} /> Sem dados fictícios: tudo aqui vem do seu workspace
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-function StatusRow({
-  icon: Icon,
-  label,
-  value,
-  tone = 'neutral',
-}: {
-  icon: IconComponent;
-  label: string;
-  value: string;
-  tone?: 'neutral' | 'violet' | 'green';
-}) {
-  return (
-    <div className="status-row">
-      <span className={`status-row-icon ${tone}`}>
-        <Icon size={15} />
-      </span>
-      <span>{label}</span>
-      <strong className={tone}>{value}</strong>
+      <p className="muted-line">Tudo aqui vem do seu workspace: nenhuma métrica é inventada.</p>
     </div>
   );
 }

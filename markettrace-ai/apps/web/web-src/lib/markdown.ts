@@ -28,3 +28,32 @@ export function parseTable(lines: string[]): { head: string[]; rows: string[][] 
   });
   return { head, rows };
 }
+
+export type Inline = { type: 'text' | 'strong' | 'em' | 'code'; value: string };
+
+/** Quebra um trecho em texto, **negrito**, *itálico* / _itálico_ e `código`. Sem HTML. */
+export function tokenizeInline(text: string): Inline[] {
+  const parts = text.split(
+    /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|(?<![\w])_[^_\s][^_]*_(?![\w]))/g,
+  );
+  const out: Inline[] = [];
+  for (const part of parts) {
+    if (!part) continue;
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4)
+      out.push({ type: 'strong', value: part.slice(2, -2) });
+    else if (part.startsWith('`') && part.endsWith('`') && part.length > 2)
+      out.push({ type: 'code', value: part.slice(1, -1) });
+    else if (
+      (part.startsWith('*') && part.endsWith('*') && part.length > 2) ||
+      (part.startsWith('_') && part.endsWith('_') && part.length > 2)
+    )
+      out.push({ type: 'em', value: part.slice(1, -1) });
+    else out.push({ type: 'text', value: part });
+  }
+  return out;
+}
+
+/** Linha horizontal: ---, *** ou ___ (3 ou mais). */
+export function isRule(line: string): boolean {
+  return /^\s*([-*_])(\s*\1){2,}\s*$/.test(line);
+}

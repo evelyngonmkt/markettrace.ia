@@ -123,10 +123,14 @@ export function Intelligence() {
   return (
     <div className="page-stack">
       <PageIntro
-        eyebrow="Núcleo · 02"
+        eyebrow="Inteligência"
         title="Do brief à recomendação."
         description="Pergunte à MarketTrace AI. Ela usa o perfil da empresa, a memória aprovada, as fontes e os documentos (como o manual da marca), aplica métodos como PDCA e 5W2H e não inventa dados de mercado."
-        action={<StatusPill tone="violet">{briefs?.length ?? 0} análises</StatusPill>}
+        action={
+          <StatusPill tone="violet">
+            {briefs?.length ?? 0} {briefs?.length === 1 ? 'análise' : 'análises'}
+          </StatusPill>
+        }
       />
       <section className="company-grid">
         <div className="surface-card company-card-main">

@@ -49,7 +49,7 @@ export function Chat() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [docNames, setDocNames] = useState<string[] | null>(null);
-  const logEnd = useRef<HTMLDivElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const seeded = useRef<string | null>(null);
 
   // carrega a conversa guardada neste navegador
@@ -62,8 +62,14 @@ export function Chat() {
 
   useEffect(() => {
     if (key && readyKey === key) saveChat(key, messages);
-    logEnd.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
-  }, [messages, key, readyKey]);
+    // resposta longa da IA: mostra o começo dela; mensagem do usuário ou "pensando": vai para o fim
+    const box = log.current;
+    if (!box) return;
+    const last = messages[messages.length - 1];
+    const el =
+      last?.role === 'assistant' ? box.querySelector<HTMLElement>(`[data-msg="${last.id}"]`) : null;
+    box.scrollTop = el ? Math.max(el.offsetTop - 8, 0) : box.scrollHeight;
+  }, [messages, busy, key, readyKey]);
 
   // quais documentos a IA consegue ler agora (transparência)
   const loadDocs = useCallback(async () => {
@@ -156,7 +162,7 @@ export function Chat() {
   return (
     <div className="page-stack">
       <PageIntro
-        eyebrow="Núcleo · Conversa"
+        eyebrow="Conversa"
         title="Converse com a sua IA."
         description="Tire dúvidas, peça ideias e discuta estratégias. A IA conhece o perfil da empresa, a memória aprovada, as fontes e os documentos que ela já leu. Ela não consulta a internet."
         action={
@@ -200,7 +206,7 @@ export function Chat() {
           </small>
         )}
 
-        <div className="chat-log" aria-live="polite">
+        <div className="chat-log" aria-live="polite" ref={log}>
           {messages.length === 0 && (
             <div className="chat-empty">
               <strong>Como posso ajudar?</strong>
@@ -221,7 +227,7 @@ export function Chat() {
             </div>
           )}
           {messages.map((message) => (
-            <div key={message.id} className={`chat-msg ${message.role}`}>
+            <div key={message.id} data-msg={message.id} className={`chat-msg ${message.role}`}>
               <span className="chat-who">
                 {message.role === 'user' ? 'Você' : 'MarketTrace AI'}
               </span>
@@ -238,7 +244,6 @@ export function Chat() {
               <p className="muted-line">Pensando… pode levar alguns segundos.</p>
             </div>
           )}
-          <div ref={logEnd} />
         </div>
 
         {error && (

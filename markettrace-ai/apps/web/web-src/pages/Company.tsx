@@ -52,7 +52,7 @@ export function Company() {
   return (
     <div className="page-stack">
       <PageIntro
-        eyebrow="Workspace · 06"
+        eyebrow="Empresa"
         title="Uma inteligência feita em conjunto."
         description="Os dados da empresa e as pessoas que têm acesso a este workspace."
         action={
@@ -171,7 +171,7 @@ export function NewCompany() {
   return (
     <div className="page-stack">
       <PageIntro
-        eyebrow="Workspace · 06"
+        eyebrow="Empresa"
         title="Cadastre uma nova empresa."
         description="Cada empresa tem os próprios dados, isolados das demais. Você será o dono da nova empresa."
       />

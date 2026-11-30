@@ -133,7 +133,7 @@ export function Research() {
   return (
     <div className="page-stack">
       <PageIntro
-        eyebrow="Sinais externos · 03"
+        eyebrow="Pesquisa de mercado"
         title="Pesquisa com fonte registrada."
         description="Cole o link de uma fonte e a MarketTrace AI lê a página e analisa o que ela diz, com base apenas no texto da página. A IA não pesquisa sozinha na internet."
       />

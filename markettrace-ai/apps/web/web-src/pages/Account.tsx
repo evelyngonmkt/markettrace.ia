@@ -72,7 +72,7 @@ export function Account() {
   return (
     <div className="page-stack">
       <PageIntro
-        eyebrow="Sistema · 07"
+        eyebrow="Conta"
         title="Sua conta e seu acesso."
         description="Atualize seus dados, troque a senha ou saia deste dispositivo."
       />

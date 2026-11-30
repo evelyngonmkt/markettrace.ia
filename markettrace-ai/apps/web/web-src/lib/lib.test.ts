@@ -11,7 +11,15 @@ import {
 } from './files';
 import { chatStorageKey, clearChat, documentSeed, loadChat, saveChat } from './chat';
 import { aiChecks, dbCheck, functionCheck, writeCheck } from './diagnostics';
-import { isTableLine, isTableSeparator, parseTable, splitTableRow } from './markdown';
+import {
+  isRule,
+  isTableLine,
+  isTableSeparator,
+  parseTable,
+  splitTableRow,
+  tokenizeInline,
+} from './markdown';
+import { resolveTheme } from './theme';
 import { functionError } from './functions';
 import { friendlyError } from './messages';
 import { canEditOrganization, frameworkOptions } from './types';
@@ -297,5 +305,45 @@ describe('conversa com a IA', () => {
     expect(seed).toContain('Plano  5W2H  MCI.pdf');
     expect(seed).toContain('o que você entendeu');
     expect(documentSeed('Manual.pdf', 'brand_manual')).toContain('o manual da marca');
+  });
+});
+
+describe('texto da IA (Markdown)', () => {
+  it('reconhece linhas horizontais sem confundir com listas', () => {
+    expect(isRule('---')).toBe(true);
+    expect(isRule('***')).toBe(true);
+    expect(isRule('- - -')).toBe(true);
+    expect(isRule('- item')).toBe(false);
+    expect(isRule('--')).toBe(false);
+  });
+  it('separa negrito, itálico e código sem HTML', () => {
+    expect(tokenizeInline('Veja **isto** e *aquilo* e `x`.')).toEqual([
+      { type: 'text', value: 'Veja ' },
+      { type: 'strong', value: 'isto' },
+      { type: 'text', value: ' e ' },
+      { type: 'em', value: 'aquilo' },
+      { type: 'text', value: ' e ' },
+      { type: 'code', value: 'x' },
+      { type: 'text', value: '.' },
+    ]);
+    expect(tokenizeInline('*Posso ajudar a montar o Kit?*')).toEqual([
+      { type: 'em', value: 'Posso ajudar a montar o Kit?' },
+    ]);
+    expect(tokenizeInline('snake_case_nome fica intacto')).toEqual([
+      { type: 'text', value: 'snake_case_nome fica intacto' },
+    ]);
+    expect(tokenizeInline('<script>x</script>')).toEqual([
+      { type: 'text', value: '<script>x</script>' },
+    ]);
+  });
+});
+
+describe('tema claro e escuro', () => {
+  it('a escolha salva vence; sem ela segue o sistema', () => {
+    expect(resolveTheme('light', true)).toBe('light');
+    expect(resolveTheme('dark', false)).toBe('dark');
+    expect(resolveTheme(null, true)).toBe('dark');
+    expect(resolveTheme(null, false)).toBe('light');
+    expect(resolveTheme('azul', false)).toBe('light');
   });
 });

@@ -114,7 +114,7 @@ export function Memory() {
   return (
     <div className="page-stack">
       <PageIntro
-        eyebrow="Conhecimento · 04"
+        eyebrow="Memória"
         title="A memória que a sua empresa controla."
         description="Fatos, decisões e diretrizes da empresa. Só o que estiver aprovado entra no contexto das análises de IA."
         action={

@@ -172,7 +172,7 @@ export function Reports() {
   return (
     <div className="page-stack">
       <PageIntro
-        eyebrow="Entrega · 05"
+        eyebrow="Relatórios"
         title="Relatórios prontos para decidir."
         description="Escreva ou importe um relatório (PDF, texto), ou salve uma análise da Inteligência. Edite, baixe em Markdown ou imprima como PDF."
         action={
