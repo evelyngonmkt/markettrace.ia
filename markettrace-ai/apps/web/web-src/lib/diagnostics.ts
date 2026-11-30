@@ -36,7 +36,7 @@ export function dbCheck(
 export type Probe =
   | { kind: 'ok'; data: Record<string, unknown> }
   | { kind: 'missing' }
-  | { kind: 'crash'; status: number }
+  | { kind: 'crash'; status: number; message?: string }
   | { kind: 'unreachable' }
   | { kind: 'refused'; status: number; message: string };
 
@@ -49,13 +49,14 @@ export async function probeFunction(name: string, body: Record<string, unknown>)
   const context = (error as { context?: Response }).context;
   if (context && typeof context.status === 'number') {
     if (context.status === 404) return { kind: 'missing' };
-    if (context.status >= 500) return { kind: 'crash', status: context.status };
     let message = '';
     try {
       message = ((await context.json()) as { error?: string }).error ?? '';
     } catch {
       /* sem corpo legível */
     }
+    if (context.status >= 500)
+      return { kind: 'crash', status: context.status, ...(message ? { message } : {}) };
     return { kind: 'refused', status: context.status, message };
   }
   if (errName === 'FunctionsFetchError' || errName === 'FunctionsRelayError')
@@ -81,8 +82,12 @@ export function functionCheck(name: string, label: string, probe: Probe): Check 
       return {
         ...base,
         status: 'fail',
-        detail: `Existe, mas falhou ao iniciar (HTTP ${probe.status}).`,
-        fix: `Abra Edge Functions → ${name} → Logs. Confirme que colou o código inteiro, sem sobras, e publique de novo.`,
+        detail: probe.message
+          ? `Respondeu com erro: ${probe.message}`
+          : `Existe, mas falhou ao iniciar (HTTP ${probe.status}).`,
+        fix: probe.message
+          ? 'Se citar permissão negada, rode o SQL 0007 no SQL Editor. Outros erros: confira Edge Functions → Logs.'
+          : `Abra Edge Functions → ${name} → Logs. Confirme que colou o código inteiro, sem sobras, e publique de novo.`,
       };
     case 'refused':
       return {
@@ -101,10 +106,31 @@ export function functionCheck(name: string, label: string, probe: Probe): Check 
   }
 }
 
-/** Resultado extra do ping do run-brief: secrets e teste real do modelo. */
+/** O run-brief testa se as funções conseguem gravar nas tabelas (sem gravar nada de verdade). */
+export function writeCheck(data: Record<string, unknown>): Check[] {
+  const db = data.db;
+  if (!db || typeof db !== 'object') return [];
+  const failed = Object.entries(db as Record<string, string | null>).filter(([, v]) => v);
+  const base = { ...fnBase, id: 'fn-db-write', label: 'Gravação das funções no banco (0007)' };
+  if (failed.length === 0)
+    return [{ ...base, status: 'ok', detail: 'As funções conseguem gravar.' }];
+  return [
+    {
+      ...base,
+      status: 'fail',
+      detail: `Sem permissão para gravar em: ${failed.map(([t]) => t).join(', ')}. (${failed[0]?.[1]})`,
+      fix: 'Rode o SQL 0007 no SQL Editor. Ele libera a gravação das funções; sem isso a análise não é salva e o documento não é lido.',
+    },
+  ];
+}
+
+/** Resultado extra do ping do run-brief: secrets, gravação no banco e teste real do modelo. */
 export function aiChecks(probe: Probe): Check[] {
   if (probe.kind !== 'ok') return [];
-  const data = probe.data;
+  return [...writeCheck(probe.data), ...modelChecks(probe.data)];
+}
+
+function modelChecks(data: Record<string, unknown>): Check[] {
   const base = { ...fnBase };
   const missing = Array.isArray(data.missing_secrets) ? (data.missing_secrets as string[]) : [];
   if (data.ai_configured === false)
@@ -195,7 +221,7 @@ export async function runDiagnostics(orgId: string | undefined): Promise<Check[]
   }
 
   const [brief, analyze, extract] = await Promise.all([
-    probeFunction('run-brief', { probe_model: true }),
+    probeFunction('run-brief', { probe_model: true, probe_db: true }),
     probeFunction('analyze-source', {}),
     probeFunction('extract-document', {}),
   ]);

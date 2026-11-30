@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../auth/AuthContext';
 import { FileText } from './icons';
@@ -7,10 +8,12 @@ import { DOCUMENT_ACCEPT, formatBytes } from '../lib/files';
 import {
   DOCUMENT_COLUMNS,
   extractDocument,
+  fetchDocument,
   openDocument,
   removeDocument,
   uploadDocument,
 } from '../lib/documents';
+import { documentSeed } from '../lib/chat';
 import { friendlyError } from '../lib/messages';
 import { supabase } from '../lib/supabase';
 import {
@@ -58,6 +61,7 @@ export function DocumentsPanel({
   const orgId = current?.organization.id;
   const role = current?.role;
   const input = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
   const [docs, setDocs] = useState<DocumentRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -103,12 +107,21 @@ export function DocumentsPanel({
       kind: canManual ? uploadKind : 'reference',
     });
     setBusy(false);
+    await load();
     if (result.error) setError(result.error);
     else if (result.warning)
       setInfo(`Arquivo anexado, mas a leitura do texto não funcionou: ${result.warning}`);
-    else if (result.doc?.extraction_status === 'done') setInfo('Arquivo anexado e lido pela IA.');
-    else setInfo('Arquivo anexado.');
-    await load();
+    else if (result.doc?.extraction_status === 'done') askAi(result.doc);
+    else if (result.doc?.extraction_status === 'unsupported')
+      setInfo('Arquivo anexado. Imagens ficam guardadas, mas a IA ainda não lê o conteúdo delas.');
+    else if (result.doc?.extraction_status === 'error')
+      setInfo(`Arquivo anexado, mas não foi possível lê-lo: ${result.doc.extraction_error ?? ''}`);
+    else setInfo('Arquivo anexado, mas a leitura ainda não foi feita. Use "Ler de novo".');
+  };
+
+  /** Abre a conversa e pede à IA que diga o que entendeu do documento recém-lido. */
+  const askAi = (doc: DocumentRecord) => {
+    navigate('/chat', { state: { seed: documentSeed(doc.name, doc.kind) } });
   };
 
   const retry = async (doc: DocumentRecord) => {
@@ -117,8 +130,15 @@ export function DocumentsPanel({
     setInfo(null);
     const warning = await extractDocument(doc.id);
     setBusy(false);
-    if (warning) setError(warning);
     await load();
+    if (warning) {
+      setError(warning);
+      return;
+    }
+    const fresh = await fetchDocument(doc.id);
+    if (fresh?.extraction_status === 'done') askAi(fresh);
+    else if (fresh?.extraction_error) setError(fresh.extraction_error);
+    else setError('A leitura não terminou. Tente de novo em instantes.');
   };
 
   const toggleAi = async (doc: DocumentRecord) => {
@@ -231,6 +251,11 @@ export function DocumentsPanel({
                     Ler de novo
                   </button>
                 )}
+              {doc.extraction_status === 'done' && canUpload && (
+                <button type="button" className="link-button" onClick={() => askAi(doc)}>
+                  Perguntar à IA sobre este arquivo
+                </button>
+              )}
               {doc.extraction_status === 'done' && canChange(doc) && (
                 <button type="button" className="link-button" onClick={() => void toggleAi(doc)}>
                   {doc.use_in_ai ? 'Não usar na IA' : 'Usar na IA'}

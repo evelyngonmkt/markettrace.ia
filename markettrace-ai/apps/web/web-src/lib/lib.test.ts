@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   documentMime,
@@ -9,7 +9,9 @@ import {
   validateDocument,
   validateLogo,
 } from './files';
-import { aiChecks, dbCheck, functionCheck } from './diagnostics';
+import { chatStorageKey, clearChat, documentSeed, loadChat, saveChat } from './chat';
+import { aiChecks, dbCheck, functionCheck, writeCheck } from './diagnostics';
+import { isTableLine, isTableSeparator, parseTable, splitTableRow } from './markdown';
 import { functionError } from './functions';
 import { friendlyError } from './messages';
 import { canEditOrganization, frameworkOptions } from './types';
@@ -186,5 +188,114 @@ describe('friendlyError (banco desatualizado)', () => {
     expect(friendlyError({ code: '23502', message: 'null value in column "finding"' })).toMatch(
       /0005/,
     );
+  });
+});
+
+describe('diagnóstico de gravação das funções (0007)', () => {
+  it('avisa quais tabelas a função não consegue gravar e manda rodar o 0007', () => {
+    const bad = writeCheck({
+      db: { briefs: 'permission denied for table briefs', documents: null, research_sources: null },
+    });
+    expect(bad[0]).toMatchObject({ status: 'fail', id: 'fn-db-write' });
+    expect(bad[0]!.detail).toContain('briefs');
+    expect(bad[0]!.fix).toContain('0007');
+    const ok = writeCheck({ db: { briefs: null, documents: null, research_sources: null } });
+    expect(ok[0]!.status).toBe('ok');
+    expect(writeCheck({})).toEqual([]);
+  });
+  it('aiChecks junta gravação e modelo; erro 500 da função mostra o motivo', () => {
+    const checks = aiChecks({
+      kind: 'ok',
+      data: { ai_configured: true, model_ok: true, db: { briefs: 'permission denied' } },
+    });
+    expect(checks.map((c) => c.id)).toEqual(['fn-db-write', 'ai-model']);
+    const crash = functionCheck('analyze-source', 'X', {
+      kind: 'crash',
+      status: 500,
+      message: 'Erro interno da função: permission denied for table research_sources',
+    });
+    expect(crash.detail).toContain('permission denied');
+    expect(crash.fix).toContain('0007');
+  });
+});
+
+describe('tabelas Markdown', () => {
+  const table = ['| O quê | Quem |', '|---|:---:|', '| Post | Ana |', '| Reels |'];
+  it('reconhece linhas e separadores de tabela', () => {
+    expect(isTableLine('| a | b |')).toBe(true);
+    expect(isTableLine('texto | com barra')).toBe(false);
+    expect(isTableSeparator('|---|:---:|')).toBe(true);
+    expect(isTableSeparator('| a | b |')).toBe(false);
+    expect(splitTableRow('| a | b |')).toEqual(['a', 'b']);
+  });
+  it('monta cabeçalho e linhas, completando células que faltam', () => {
+    expect(parseTable(table)).toEqual({
+      head: ['O quê', 'Quem'],
+      rows: [
+        ['Post', 'Ana'],
+        ['Reels', ''],
+      ],
+    });
+    expect(parseTable(['| a | b |', '| 1 | 2 |'])).toBeNull();
+  });
+});
+
+describe('conversa com a IA', () => {
+  const fakeStorage = () => {
+    const data = new Map<string, string>();
+    return {
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => void data.set(k, v),
+      removeItem: (k: string) => void data.delete(k),
+    };
+  };
+  it('guarda e recupera o histórico por empresa e usuário, ignorando dados inválidos', () => {
+    vi.stubGlobal('window', { localStorage: fakeStorage() });
+    const key = chatStorageKey('org-1', 'user-1');
+    expect(key).not.toBe(chatStorageKey('org-2', 'user-1'));
+    expect(loadChat(key)).toEqual([]);
+    const msgs = [
+      { id: '1', role: 'user' as const, content: 'Oi', at: 1 },
+      { id: '2', role: 'assistant' as const, content: 'Olá!', at: 2 },
+    ];
+    saveChat(key, msgs);
+    expect(loadChat(key)).toEqual(msgs);
+    window.localStorage.setItem(
+      key,
+      JSON.stringify([{ role: 'system', content: 'x', id: '9' }, 5]),
+    );
+    expect(loadChat(key)).toEqual([]);
+    window.localStorage.setItem(key, '{quebrado');
+    expect(loadChat(key)).toEqual([]);
+    saveChat(key, msgs);
+    clearChat(key);
+    expect(loadChat(key)).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+  it('não quebra quando o navegador não permite armazenar', () => {
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: () => {
+          throw new Error('bloqueado');
+        },
+        setItem: () => {
+          throw new Error('bloqueado');
+        },
+        removeItem: () => {
+          throw new Error('bloqueado');
+        },
+      },
+    });
+    expect(loadChat('k')).toEqual([]);
+    expect(() => saveChat('k', [])).not.toThrow();
+    expect(() => clearChat('k')).not.toThrow();
+    vi.unstubAllGlobals();
+  });
+  it('a mensagem automática do documento cita o nome e o tipo, sem aspas quebrando o texto', () => {
+    const seed = documentSeed('Plano "5W2H"\nMCI.pdf', 'reference');
+    expect(seed).toContain('um documento de apoio');
+    expect(seed).toContain('Plano  5W2H  MCI.pdf');
+    expect(seed).toContain('o que você entendeu');
+    expect(documentSeed('Manual.pdf', 'brand_manual')).toContain('o manual da marca');
   });
 });

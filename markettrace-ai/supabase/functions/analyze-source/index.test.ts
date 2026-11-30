@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  guarded,
   buildMessages,
   extractText,
   fetchPage,
@@ -323,5 +324,33 @@ describe('diagnóstico (ping)', () => {
     const body = await res.json();
     expect(body).toMatchObject({ ok: true, ai_configured: false });
     expect(JSON.stringify(body)).not.toContain('segredo');
+  });
+});
+
+describe('falhas inesperadas', () => {
+  it('guarded transforma exceção em JSON legível com CORS (em vez de erro mudo)', async () => {
+    const res = await guarded({ ALLOWED_ORIGIN: 'https://app.example' }, async () => {
+      throw new Error('permission denied for table x');
+    });
+    expect(res.status).toBe(500);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://app.example');
+    expect((await res.json()).error).toContain('permission denied for table x');
+  });
+});
+
+describe('pedido do usuário na análise da fonte', () => {
+  it('trata a anotação como pergunta e pede orientações práticas', () => {
+    const msgs = buildMessages({
+      org: { name: 'MCI', segment: null, website: null, main_goal: null },
+      url: 'https://www.mci.tv/',
+      title: 'Broadcast & Cinema',
+      pageTitle: '',
+      description: '',
+      text: 'texto da página '.repeat(30),
+      userNote: 'Desejo saber o que essa marca desperta',
+    });
+    expect(msgs[0].content).toContain('Resposta ao que você quer saber');
+    expect(msgs[0].content).toContain('Orientações práticas');
+    expect(msgs[1].content).toContain('Desejo saber o que essa marca desperta');
   });
 });

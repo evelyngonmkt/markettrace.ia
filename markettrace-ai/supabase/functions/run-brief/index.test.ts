@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  buildChatMessages,
   buildMessages,
   FRAMEWORKS,
+  guarded,
   handle,
+  sanitizeHistory,
   LIMITS,
   type Env,
   type MemoryItem,
@@ -60,6 +63,7 @@ function fakeStore(
     finishBrief: async (id, patch) => {
       finished.push({ id, patch });
     },
+    probeWrites: async () => ({ briefs: null, documents: null, research_sources: null }),
   };
   return { store, finished, created };
 }
@@ -351,6 +355,206 @@ describe('diagnóstico (ping)', () => {
       env,
       fetchFn: badFetch as unknown as typeof fetch,
     });
-    expect(await bad.json()).toMatchObject({ model_ok: false, model_error: 'HTTP 401' });
+    expect(await bad.json()).toMatchObject({ model_ok: false, model_error: 'HTTP 401: chave' });
+  });
+
+  it('probe_db mostra se a função consegue gravar nas tabelas (e o motivo se não)', async () => {
+    const { store } = fakeStore();
+    const ok = await handle(request({ ping: true, probe_db: true }), { store, env });
+    expect((await ok.json()).db).toEqual({ briefs: null, documents: null, research_sources: null });
+    const denied: Store = {
+      ...store,
+      probeWrites: async () => ({ briefs: 'permission denied for table briefs' }),
+    };
+    const bad = await handle(request({ ping: true, probe_db: true }), { store: denied, env });
+    expect((await bad.json()).db.briefs).toContain('permission denied');
+  });
+});
+
+describe('falhas inesperadas', () => {
+  it('guarded transforma exceção em JSON legível com CORS (em vez de erro mudo)', async () => {
+    const res = await guarded({ ALLOWED_ORIGIN: 'https://app.example' }, async () => {
+      throw new Error('permission denied for table briefs');
+    });
+    expect(res.status).toBe(500);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://app.example');
+    expect((await res.json()).error).toContain('permission denied for table briefs');
+  });
+
+  it('mostra o motivo do provedor (limite de tokens) na mensagem de erro', async () => {
+    const { store, finished } = fakeStore();
+    const limited = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ error: { message: 'Rate limit reached: tokens per minute' } }),
+          {
+            status: 429,
+          },
+        ),
+    );
+    const res = await handle(request(valid), {
+      store,
+      env: { ...env, AI_FALLBACK_MODEL: undefined },
+      fetchFn: limited as unknown as typeof fetch,
+    });
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body.error).toContain('HTTP 429: Rate limit reached');
+    expect(finished[0].patch.status).toBe('error');
+  });
+});
+
+describe('orçamento de texto (plano gratuito)', () => {
+  const big = 'palavra '.repeat(6000);
+  const docs = [
+    { name: 'A', kind: 'brand_manual' as const, extracted_text: big },
+    { name: 'B', kind: 'reference' as const, extracted_text: big },
+  ];
+  const memory = Array.from({ length: 80 }, (_, i) => ({
+    id: String(i),
+    title: `Item ${i}`,
+    content: 'conteúdo '.repeat(40),
+    category: null,
+  }));
+  it('mantém o total enviado ao modelo dentro do orçamento padrão', () => {
+    const { messages } = buildMessages({
+      org,
+      memory,
+      documents: docs,
+      question: 'Pergunta de teste',
+      context: null,
+    });
+    const total = messages.reduce((sum, m) => sum + m.content.length, 0);
+    expect(total).toBeLessThan(LIMITS.inputChars + 1500);
+    expect(messages[1].content).toContain('<<<INICIO MANUAL DA MARCA: A>>>');
+  });
+  it('respeita um orçamento maior vindo do secret AI_MAX_INPUT_CHARS', async () => {
+    const { store } = fakeStore();
+    const fetchFn = okFetch();
+    await handle(request(valid), {
+      store: { ...store, getDocuments: async () => docs },
+      env: { ...env, AI_MAX_INPUT_CHARS: '60000', AI_MAX_OUTPUT_TOKENS: '1200' },
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    const sent = JSON.parse(
+      (fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(sent.max_tokens).toBe(1200);
+  });
+});
+
+describe('conversa (mode chat)', () => {
+  const chat = (messages: unknown, extra: Record<string, unknown> = {}) =>
+    request({ organization_id: ORG, mode: 'chat', messages, ...extra });
+
+  it('responde com o contexto da empresa e dos documentos, sem gravar brief', async () => {
+    const { store, created, finished } = fakeStore();
+    const fetchFn = okFetch('Entendi o manual.');
+    const res = await handle(
+      chat([
+        { role: 'user', content: 'Anexei o documento "Manual MCI.pdf". O que você entendeu?' },
+      ]),
+      { store, env, fetchFn: fetchFn as unknown as typeof fetch },
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: 'done', reply: 'Entendi o manual.' });
+    expect(created).toHaveLength(0);
+    expect(finished).toHaveLength(0);
+    const sent = JSON.parse(
+      (fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(sent.messages[0].role).toBe('system');
+    expect(sent.messages[0].content).toContain('Tom de voz direto e acolhedor');
+    expect(sent.messages[0].content).toContain('Studio Aurora');
+    expect(sent.messages[1]).toEqual({
+      role: 'user',
+      content: 'Anexei o documento "Manual MCI.pdf". O que você entendeu?',
+    });
+  });
+
+  it('valida papel, histórico e configuração', async () => {
+    const { store } = fakeStore();
+    const f = okFetch() as unknown as typeof fetch;
+    expect((await handle(chat([]), { store, env, fetchFn: f })).status).toBe(400);
+    expect(
+      (await handle(chat([{ role: 'system', content: 'x' }]), { store, env, fetchFn: f })).status,
+    ).toBe(400);
+    expect(
+      (await handle(chat([{ role: 'assistant', content: 'oi' }]), { store, env, fetchFn: f }))
+        .status,
+    ).toBe(400);
+    const viewer = fakeStore({ role: 'viewer' }).store;
+    expect(
+      (await handle(chat([{ role: 'user', content: 'oi' }]), { store: viewer, env, fetchFn: f }))
+        .status,
+    ).toBe(403);
+    const none = fakeStore({ role: null }).store;
+    expect(
+      (await handle(chat([{ role: 'user', content: 'oi' }]), { store: none, env, fetchFn: f }))
+        .status,
+    ).toBe(403);
+    expect(
+      (await handle(chat([{ role: 'user', content: 'oi' }]), { store, env: {}, fetchFn: f }))
+        .status,
+    ).toBe(503);
+  });
+
+  it('usa o método escolhido e repassa o histórico em ordem', async () => {
+    const { store } = fakeStore();
+    const fetchFn = okFetch();
+    await handle(
+      chat(
+        [
+          { role: 'user', content: 'Quero um plano' },
+          { role: 'assistant', content: 'Qual o prazo?' },
+          { role: 'user', content: '30 dias' },
+        ],
+        { framework: '5w2h' },
+      ),
+      { store, env, fetchFn: fetchFn as unknown as typeof fetch },
+    );
+    const sent = JSON.parse(
+      (fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    expect(sent.messages[0].content).toContain('MÉTODO EM FOCO: 5W2H');
+    expect(sent.messages.slice(1).map((m: { content: string }) => m.content)).toEqual([
+      'Quero um plano',
+      'Qual o prazo?',
+      '30 dias',
+    ]);
+    const bad = await handle(chat([{ role: 'user', content: 'oi' }], { framework: 'xyz' }), {
+      store,
+      env,
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+    expect(bad.status).toBe(400);
+  });
+
+  it('sanitizeHistory corta o excesso, remove vazios e exige terminar no usuário', () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      content: `m${i}`,
+    }));
+    const kept = sanitizeHistory([...many, { role: 'user', content: 'final' }])!;
+    expect(kept.length).toBeLessThanOrEqual(LIMITS.chatMessages);
+    expect(kept[0].role).toBe('user');
+    expect(kept[kept.length - 1].content).toBe('final');
+    expect(sanitizeHistory([{ role: 'user', content: '   ' }])).toBeNull();
+    expect(sanitizeHistory('x')).toBeNull();
+    const long = sanitizeHistory([
+      { role: 'user', content: 'a'.repeat(LIMITS.chatMessageChars + 500) },
+    ])!;
+    expect(long[0].content.length).toBe(LIMITS.chatMessageChars);
+  });
+
+  it('buildChatMessages mantém o total dentro do orçamento', () => {
+    const msgs = buildChatMessages({
+      org,
+      memory: [],
+      documents: [{ name: 'A', kind: 'reference', extracted_text: 'palavra '.repeat(8000) }],
+      history: [{ role: 'user', content: 'oi' }],
+    });
+    const total = msgs.reduce((sum, m) => sum + m.content.length, 0);
+    expect(total).toBeLessThan(LIMITS.inputChars + 1500);
   });
 });

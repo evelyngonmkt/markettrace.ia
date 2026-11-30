@@ -28,6 +28,7 @@ export function Research() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [analyzing, setAnalyzing] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!supabase || !orgId) return;
@@ -54,8 +55,28 @@ export function Research() {
       body: { source_id: id },
     });
     if (err) setError(await functionError(err));
-    else setNotice('Análise concluída.');
     await load();
+    if (!err) {
+      // confere o que ficou salvo: só diz "concluída" se a análise realmente existe
+      const { data } = await supabase
+        .from('research_sources')
+        .select('analysis_status, analysis_markdown, analysis_error')
+        .eq('id', id)
+        .maybeSingle();
+      const saved = data as {
+        analysis_status: string | null;
+        analysis_markdown: string | null;
+        analysis_error: string | null;
+      } | null;
+      if (saved?.analysis_status === 'done' && saved.analysis_markdown) {
+        setOpenId(id);
+        setNotice('Análise concluída. O resultado está aberto no cartão da fonte, ao lado.');
+      } else if (saved?.analysis_error) setError(saved.analysis_error);
+      else
+        setError(
+          'A análise terminou, mas o resultado não foi salvo. Abra Conta → Verificar sistema para ver o motivo.',
+        );
+    }
     setAnalyzing(null);
   };
 
@@ -224,7 +245,7 @@ export function Research() {
                   <FormMessage tone="error">{item.analysis_error}</FormMessage>
                 )}
                 {item.analysis_status === 'done' && item.analysis_markdown && (
-                  <details className="analysis-box">
+                  <details className="analysis-box" open={openId === item.id}>
                     <summary>
                       Ver análise da IA
                       {item.analyzed_at

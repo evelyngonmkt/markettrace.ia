@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  guarded,
   handle,
   makePdfExtractor,
   normalizeText,
@@ -195,5 +196,16 @@ describe('makePdfExtractor', () => {
     const extractor = makePdfExtractor(async () => ({ getDocumentProxy, extractText }));
     expect(await extractor(enc('%PDF'))).toEqual({ text: 'ola', pages: 2 });
     expect(extractText).toHaveBeenCalledWith({ proxy: true }, { mergePages: true });
+  });
+});
+
+describe('falhas inesperadas', () => {
+  it('guarded transforma exceção em JSON legível com CORS (em vez de erro mudo)', async () => {
+    const res = await guarded({ ALLOWED_ORIGIN: 'https://app.example' }, async () => {
+      throw new Error('permission denied for table x');
+    });
+    expect(res.status).toBe(500);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://app.example');
+    expect((await res.json()).error).toContain('permission denied for table x');
   });
 });

@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Plus,
   Search,
   Settings2,
@@ -33,6 +34,7 @@ import { supabase } from './lib/supabase';
 import { roleLabels } from './lib/types';
 import { OrgProvider, useOrg } from './org/OrgContext';
 import { Account } from './pages/Account';
+import { Chat } from './pages/Chat';
 import { Intelligence } from './pages/Intelligence';
 import { Memory } from './pages/Memory';
 import { Reports } from './pages/Reports';
@@ -51,6 +53,7 @@ type NavItem = {
 const primaryNavigation: NavItem[] = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard },
   { label: 'Inteligência', path: '/intelligence', icon: BrainCircuit, badge: 'core' },
+  { label: 'Conversa', path: '/chat', icon: MessageSquare },
   { label: 'Pesquisa de mercado', path: '/research', icon: Search },
   { label: 'Memória empresarial', path: '/memory', icon: Database },
   { label: 'Relatórios', path: '/reports', icon: FileText },
@@ -64,6 +67,7 @@ const workspaceNavigation: NavItem[] = [
 const pageTitles: Record<string, string> = {
   '/': 'Dashboard',
   '/intelligence': 'Inteligência',
+  '/chat': 'Conversa',
   '/research': 'Pesquisa de mercado',
   '/memory': 'Memória empresarial',
   '/reports': 'Relatórios',
@@ -463,6 +467,7 @@ export default function App() {
         >
           <Route index element={<Dashboard />} />
           <Route path="intelligence" element={<Intelligence />} />
+          <Route path="chat" element={<Chat />} />
           <Route path="research" element={<Research />} />
           <Route path="memory" element={<Memory />} />
           <Route path="reports" element={<Reports />} />
