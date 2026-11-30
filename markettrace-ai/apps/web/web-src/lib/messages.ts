@@ -26,6 +26,14 @@ export function friendlyError(
     text.includes('row-level security')
   )
     return 'Você não tem permissão para fazer isso.';
+  if (text.includes('bucket not found'))
+    return 'O armazenamento de arquivos ainda não foi criado no banco. Rode o SQL da etapa 4 (0006).';
+  if (text.includes('exceeded the maximum') || text.includes('payload too large'))
+    return 'O arquivo é maior que o permitido.';
+  if (text.includes('mime type') && text.includes('not supported'))
+    return 'Este tipo de arquivo não é permitido.';
+  if (text.includes('already exists') && text.includes('resource'))
+    return 'Já existe um arquivo com este nome. Tente de novo.';
   if (error?.code === '23514') return 'Confira os campos: algum valor está fora do permitido.';
   return 'Não foi possível concluir. Tente novamente.';
 }

@@ -7,7 +7,7 @@ import { friendlyError, MIN_PASSWORD } from '../lib/messages';
 import { supabase } from '../lib/supabase';
 
 export function Account() {
-  const { user, signOut, updatePassword } = useAuth();
+  const { user, signOut, updatePassword, reloadProfile } = useAuth();
   const [name, setName] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [nameMsg, setNameMsg] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
@@ -42,7 +42,10 @@ export function Account() {
     const { error } = await supabase.rpc('save_profile', { p_full_name: name });
     setBusy(false);
     if (error) setNameMsg({ tone: 'error', text: friendlyError(error) });
-    else setNameMsg({ tone: 'info', text: 'Nome salvo.' });
+    else {
+      setNameMsg({ tone: 'info', text: 'Nome salvo.' });
+      await reloadProfile();
+    }
   };
 
   const savePassword = async (event: FormEvent) => {

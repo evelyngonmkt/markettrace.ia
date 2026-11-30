@@ -1,14 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 
 import { Plus, Users } from '../components/icons';
+import { OrgLogo } from '../components/OrgLogo';
 import { EmptyState, FormMessage, PageIntro, StatusPill } from '../components/ui';
+import { LOGO_ACCEPT } from '../lib/files';
 import { canEditOrganization, roleLabels, type Member } from '../lib/types';
 import { CompanyForm } from '../org/CompanyForm';
 import { useOrg } from '../org/OrgContext';
 
 export function Company() {
-  const { current, updateOrganization, loadMembers } = useOrg();
+  const { current, updateOrganization, loadMembers, setLogo } = useOrg();
+  const logoInput = useRef<HTMLInputElement>(null);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoMsg, setLogoMsg] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const orgId = current?.organization.id;
@@ -31,6 +36,19 @@ export function Company() {
   const { organization, role } = current;
   const editable = canEditOrganization(role);
 
+  const changeLogo = async (file: File | null) => {
+    setLogoBusy(true);
+    setLogoMsg(null);
+    const result = await setLogo(organization.id, file, organization.logo_path);
+    setLogoBusy(false);
+    setLogoMsg(result.error);
+  };
+  const onLogoFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) void changeLogo(file);
+  };
+
   return (
     <div className="page-stack">
       <PageIntro
@@ -45,7 +63,44 @@ export function Company() {
       />
       <section className="company-grid">
         <div className="surface-card company-card-main">
-          <div className="company-profile-mark">{organization.name.charAt(0).toUpperCase()}</div>
+          <div className="company-profile-mark">
+            <OrgLogo path={organization.logo_path} name={organization.name} />
+          </div>
+          {editable && (
+            <div className="logo-actions">
+              <input
+                ref={logoInput}
+                type="file"
+                accept={LOGO_ACCEPT}
+                hidden
+                onChange={onLogoFile}
+              />
+              <button
+                type="button"
+                className="link-button"
+                disabled={logoBusy}
+                onClick={() => logoInput.current?.click()}
+              >
+                {logoBusy
+                  ? 'Enviando…'
+                  : organization.logo_path
+                    ? 'Trocar logomarca'
+                    : 'Enviar logomarca'}
+              </button>
+              {organization.logo_path && (
+                <button
+                  type="button"
+                  className="link-button danger"
+                  disabled={logoBusy}
+                  onClick={() => void changeLogo(null)}
+                >
+                  Remover
+                </button>
+              )}
+              <small className="muted-line">PNG, JPG ou WebP · até 2 MB</small>
+            </div>
+          )}
+          {logoMsg && <FormMessage tone="error">{logoMsg}</FormMessage>}
           <span className="eyebrow">Workspace atual</span>
           <h2>{organization.name}</h2>
           <p>
@@ -92,7 +147,7 @@ export function Company() {
                     {(member.full_name ?? member.email ?? '?').charAt(0).toUpperCase()}
                   </span>
                   <span className="member-meta">
-                    <strong>{member.full_name ?? 'Sem nome'}</strong>
+                    <strong>{member.full_name ?? member.email?.split('@')[0] ?? 'Sem nome'}</strong>
                     <small>{member.email ?? ''}</small>
                   </span>
                   <StatusPill tone={member.role === 'owner' ? 'violet' : 'neutral'}>

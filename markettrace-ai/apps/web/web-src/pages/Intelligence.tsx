@@ -4,25 +4,13 @@ import { useAuth } from '../auth/AuthContext';
 import { Markdown } from '../components/Markdown';
 import { BrainCircuit } from '../components/icons';
 import { EmptyState, FormMessage, PageIntro, StatusPill } from '../components/ui';
+import { functionError } from '../lib/functions';
 import { friendlyError } from '../lib/messages';
 import { supabase } from '../lib/supabase';
-import { canContribute, type Brief } from '../lib/types';
+import { canContribute, frameworkOptions, type Brief } from '../lib/types';
 import { useOrg } from '../org/OrgContext';
 
 const COLUMNS = 'id, question, context, status, result_markdown, error_message, model, created_at';
-
-async function functionError(error: unknown): Promise<string> {
-  const context = (error as { context?: Response } | null)?.context;
-  if (context && typeof context.json === 'function') {
-    try {
-      const body = (await context.json()) as { error?: string };
-      if (body.error) return body.error;
-    } catch {
-      /* corpo ilegível: usa a mensagem genérica */
-    }
-  }
-  return 'Não foi possível chamar a análise de IA. Tente novamente.';
-}
 
 export function Intelligence() {
   const { current } = useOrg();
@@ -32,6 +20,7 @@ export function Intelligence() {
   const [selected, setSelected] = useState<Brief | null>(null);
   const [question, setQuestion] = useState('');
   const [context, setContext] = useState('');
+  const [framework, setFramework] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reportTitle, setReportTitle] = useState('');
@@ -61,7 +50,12 @@ export function Intelligence() {
     setBusy(true);
     setError(null);
     const { data, error: err } = await supabase.functions.invoke('run-brief', {
-      body: { organization_id: orgId, question, context: context || undefined },
+      body: {
+        organization_id: orgId,
+        question,
+        context: context || undefined,
+        framework: framework || undefined,
+      },
     });
     if (err) setError(await functionError(err));
     else {
@@ -103,7 +97,7 @@ export function Intelligence() {
       <PageIntro
         eyebrow="Núcleo · 02"
         title="Do brief à recomendação."
-        description="Pergunte à MarketTrace AI. Ela usa o perfil da sua empresa e a memória aprovada, e não inventa dados de mercado."
+        description="Pergunte à MarketTrace AI. Ela usa o perfil da empresa, a memória aprovada, as fontes e os documentos (como o manual da marca), aplica métodos como PDCA e 5W2H e não inventa dados de mercado."
         action={<StatusPill tone="violet">{briefs?.length ?? 0} análises</StatusPill>}
       />
       <section className="company-grid">
@@ -113,6 +107,24 @@ export function Intelligence() {
             <p className="muted-line">Seu papel é somente leitura nesta empresa.</p>
           ) : (
             <form onSubmit={(event) => void run(event)}>
+              <label className="field-label" htmlFor="brief-framework">
+                Método (opcional)
+              </label>
+              <select
+                id="brief-framework"
+                className="field-input"
+                value={framework}
+                onChange={(e) => setFramework(e.target.value)}
+              >
+                {frameworkOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <small className="muted-line">
+                {frameworkOptions.find((option) => option.id === framework)?.hint}
+              </small>
               <label className="field-label" htmlFor="brief-question">
                 Qual decisão ou desafio de marketing você quer analisar?
               </label>

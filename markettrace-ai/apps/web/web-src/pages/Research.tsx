@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
+import { Markdown } from '../components/Markdown';
 import { Search } from '../components/icons';
-import { EmptyState, FormMessage, PageIntro } from '../components/ui';
+import { EmptyState, FormMessage, PageIntro, StatusPill } from '../components/ui';
+import { functionError } from '../lib/functions';
 import { friendlyError } from '../lib/messages';
 import { supabase } from '../lib/supabase';
 import { canApproveMemory, canContribute, type ResearchSource } from '../lib/types';
 import { useOrg } from '../org/OrgContext';
 
-const COLUMNS = 'id, title, url, finding, created_by, created_at';
+const COLUMNS =
+  'id, title, url, finding, created_by, created_at, analysis_status, analysis_markdown, analysis_error, analysis_model, analyzed_at';
+const isHttp = (value: string) => /^https?:\/\//i.test(value.trim());
 
 export function Research() {
   const { current } = useOrg();
@@ -18,8 +22,11 @@ export function Research() {
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
   const [finding, setFinding] = useState('');
+  const [autoAnalyze, setAutoAnalyze] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [analyzing, setAnalyzing] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!supabase || !orgId) return;
@@ -37,30 +44,57 @@ export function Research() {
     void load();
   }, [load]);
 
+  const analyze = async (id: string) => {
+    if (!supabase) return;
+    setAnalyzing(id);
+    setError(null);
+    setNotice(null);
+    const { error: err } = await supabase.functions.invoke('analyze-source', {
+      body: { source_id: id },
+    });
+    if (err) setError(await functionError(err));
+    else setNotice('Análise concluída.');
+    await load();
+    setAnalyzing(null);
+  };
+
   const add = async (event: FormEvent) => {
     event.preventDefault();
     if (!supabase || !orgId || !user) return;
-    if (url.trim() && !/^https?:\/\//i.test(url.trim())) {
+    setError(null);
+    setNotice(null);
+    const link = url.trim();
+    const text = finding.trim();
+    if (link && !isHttp(link)) {
       setError('O link precisa começar com http:// ou https://.');
       return;
     }
-    setBusy(true);
-    setError(null);
-    const { error: err } = await supabase.from('research_sources').insert({
-      organization_id: orgId,
-      title: title.trim(),
-      url: url.trim() || null,
-      finding: finding.trim(),
-      created_by: user.id,
-    });
-    setBusy(false);
-    if (err) setError(friendlyError(err));
-    else {
-      setTitle('');
-      setUrl('');
-      setFinding('');
-      await load();
+    if (!link && !text) {
+      setError('Informe o link da fonte ou escreva o achado.');
+      return;
     }
+    setBusy(true);
+    const { data, error: err } = await supabase
+      .from('research_sources')
+      .insert({
+        organization_id: orgId,
+        title: title.trim(),
+        url: link || null,
+        finding: text || null,
+        created_by: user.id,
+      })
+      .select('id')
+      .single();
+    setBusy(false);
+    if (err || !data) {
+      setError(friendlyError(err));
+      return;
+    }
+    setTitle('');
+    setUrl('');
+    setFinding('');
+    await load();
+    if (link && autoAnalyze) await analyze((data as { id: string }).id);
   };
 
   const remove = async (item: ResearchSource) => {
@@ -71,17 +105,19 @@ export function Research() {
   };
 
   const contribute = canContribute(current?.role);
+  const canChange = (item: ResearchSource) =>
+    canApproveMemory(current?.role) || (item.created_by === user?.id && contribute);
 
   return (
     <div className="page-stack">
       <PageIntro
         eyebrow="Sinais externos · 03"
         title="Pesquisa com fonte registrada."
-        description="Registre achados de mercado com a fonte de origem. A coleta automática na internet ainda não existe: tudo aqui é inserido por pessoas, com rastreabilidade."
+        description="Cole o link de uma fonte e a MarketTrace AI lê a página e analisa o que ela diz, com base apenas no texto da página. A IA não pesquisa sozinha na internet."
       />
       <section className="company-grid">
         <div className="surface-card company-card-main">
-          <span className="eyebrow">Novo achado</span>
+          <span className="eyebrow">Nova fonte</span>
           {!contribute ? (
             <p className="muted-line">Seu papel é somente leitura nesta empresa.</p>
           ) : (
@@ -96,10 +132,10 @@ export function Research() {
                 maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex.: Relatório do setor de moda 2026"
+                placeholder="Ex.: Site do concorrente X"
               />
               <label className="field-label" htmlFor="rs-url">
-                Link da fonte (opcional)
+                Link da fonte
               </label>
               <input
                 id="rs-url"
@@ -110,34 +146,48 @@ export function Research() {
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://…"
               />
+              {url.trim() && (
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={autoAnalyze}
+                    onChange={(e) => setAutoAnalyze(e.target.checked)}
+                  />
+                  Analisar esta fonte com IA ao registrar
+                </label>
+              )}
               <label className="field-label" htmlFor="rs-finding">
-                O que a fonte mostra
+                Sua anotação (opcional se houver link)
               </label>
               <textarea
                 id="rs-finding"
                 className="field-input field-textarea"
-                required
                 value={finding}
                 onChange={(e) => setFinding(e.target.value)}
-                placeholder="Resuma o achado com suas palavras e cite números só se estiverem na fonte."
+                placeholder="O que você já sabe sobre esta fonte. Cite números só se estiverem nela."
               />
               {error && <FormMessage tone="error">{error}</FormMessage>}
-              <button className="button button-primary form-submit" disabled={busy}>
-                {busy ? 'Salvando…' : 'Registrar achado'}
+              {notice && <FormMessage tone="info">{notice}</FormMessage>}
+              <button
+                className="button button-primary form-submit"
+                disabled={busy || analyzing !== null}
+              >
+                {busy ? 'Salvando…' : analyzing ? 'Analisando… até 1 minuto' : 'Registrar fonte'}
               </button>
             </form>
           )}
         </div>
         <div className="surface-card team-card">
           <span className="eyebrow">Biblioteca de fontes</span>
-          <h3>Achados registrados</h3>
+          <h3>Fontes registradas</h3>
+          {!contribute && error && <FormMessage tone="error">{error}</FormMessage>}
           {items === null && !error && <p className="muted-line">Carregando…</p>}
           {items !== null && items.length === 0 && (
             <EmptyState
               icon={Search}
               eyebrow="Nada registrado"
               title="Biblioteca vazia"
-              description="Registre o primeiro achado com a sua fonte."
+              description="Registre a primeira fonte com o link dela."
             />
           )}
           <ul className="item-list">
@@ -145,8 +195,15 @@ export function Research() {
               <li className="item-row" key={item.id}>
                 <div className="item-head">
                   <strong>{item.title}</strong>
+                  {item.analysis_status === 'done' && (
+                    <StatusPill tone="green">Analisada</StatusPill>
+                  )}
+                  {item.analysis_status === 'running' && (
+                    <StatusPill tone="violet">Analisando</StatusPill>
+                  )}
+                  {item.analysis_status === 'error' && <StatusPill>Falha na análise</StatusPill>}
                 </div>
-                {item.url && /^https?:\/\//i.test(item.url) && (
+                {item.url && isHttp(item.url) && (
                   <a
                     className="muted-line"
                     href={item.url}
@@ -156,10 +213,41 @@ export function Research() {
                     {item.url}
                   </a>
                 )}
-                <p className="item-body">{item.finding}</p>
-                {(canApproveMemory(current?.role) ||
-                  (item.created_by === user?.id && contribute)) && (
-                  <div className="item-actions">
+                {item.finding && <p className="item-body">{item.finding}</p>}
+                {item.analysis_status === 'error' && item.analysis_error && (
+                  <FormMessage tone="error">{item.analysis_error}</FormMessage>
+                )}
+                {item.analysis_status === 'done' && item.analysis_markdown && (
+                  <details className="analysis-box">
+                    <summary>
+                      Ver análise da IA
+                      {item.analyzed_at
+                        ? ` · ${new Date(item.analyzed_at).toLocaleDateString('pt-BR')}`
+                        : ''}
+                    </summary>
+                    <Markdown text={item.analysis_markdown} />
+                    <p className="muted-line">
+                      Gerada por {item.analysis_model ?? 'modelo configurado'} a partir do texto da
+                      página. Confira a fonte antes de decidir.
+                    </p>
+                  </details>
+                )}
+                <div className="item-actions">
+                  {item.url && contribute && (
+                    <button
+                      type="button"
+                      className="link-button"
+                      disabled={analyzing !== null}
+                      onClick={() => void analyze(item.id)}
+                    >
+                      {analyzing === item.id
+                        ? 'Analisando…'
+                        : item.analysis_status === 'done'
+                          ? 'Analisar de novo'
+                          : 'Analisar com IA'}
+                    </button>
+                  )}
+                  {canChange(item) && (
                     <button
                       type="button"
                       className="link-button danger"
@@ -167,8 +255,8 @@ export function Research() {
                     >
                       Excluir
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </li>
             ))}
           </ul>

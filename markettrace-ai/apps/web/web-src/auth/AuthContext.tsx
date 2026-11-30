@@ -9,6 +9,7 @@ import {
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
 
+import { pickDisplayName } from '../lib/files';
 import { friendlyError } from '../lib/messages';
 import { supabase } from '../lib/supabase';
 
@@ -18,6 +19,10 @@ type AuthValue = {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  /** Nome para exibir no app (perfil → cadastro → e-mail). */
+  displayName: string;
+  /** Recarrega o nome do perfil depois de salvar na página Conta. */
+  reloadProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<Result>;
   signUp: (
     email: string,
@@ -34,6 +39,8 @@ const AuthContext = createContext<AuthValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(Boolean(supabase));
+  const [profileName, setProfileName] = useState<string | null>(null);
+  const userId = session?.user.id ?? null;
 
   useEffect(() => {
     if (!supabase) return;
@@ -52,6 +59,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data.subscription.unsubscribe();
     };
   }, []);
+
+  const reloadProfile = useCallback(async () => {
+    if (!supabase || !userId) {
+      setProfileName(null);
+      return;
+    }
+    const { data } = await supabase
+      .from('profiles')
+      .select('full_name')
+      .eq('id', userId)
+      .maybeSingle();
+    setProfileName((data as { full_name: string | null } | null)?.full_name?.trim() || null);
+  }, [userId]);
+
+  useEffect(() => {
+    void reloadProfile();
+  }, [reloadProfile]);
 
   const signIn = useCallback(async (email: string, password: string): Promise<Result> => {
     if (!supabase) return { error: 'O acesso ainda não foi configurado.' };
@@ -97,13 +121,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: session?.user ?? null,
       session,
       loading,
+      displayName: pickDisplayName({
+        profileName,
+        metaName: (session?.user.user_metadata as { full_name?: string } | undefined)?.full_name,
+        email: session?.user.email,
+      }),
+      reloadProfile,
       signIn,
       signUp,
       signOut,
       sendPasswordReset,
       updatePassword,
     }),
-    [session, loading, signIn, signUp, signOut, sendPasswordReset, updatePassword],
+    [
+      session,
+      loading,
+      profileName,
+      reloadProfile,
+      signIn,
+      signUp,
+      signOut,
+      sendPasswordReset,
+      updatePassword,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

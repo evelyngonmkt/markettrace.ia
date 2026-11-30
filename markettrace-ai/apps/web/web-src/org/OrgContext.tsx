@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
+import { logoMime, logoPath, validateLogo } from '../lib/files';
 import { friendlyError } from '../lib/messages';
 import { supabase } from '../lib/supabase';
 import type { Member, Membership, Organization, OrganizationInput, OrgRole } from '../lib/types';
@@ -24,6 +25,8 @@ type OrgValue = {
   refresh: () => Promise<void>;
   createOrganization: (input: OrganizationInput) => Promise<Result>;
   updateOrganization: (id: string, input: OrganizationInput) => Promise<Result>;
+  /** Envia (ou remove, com null) a logomarca da empresa. */
+  setLogo: (id: string, file: File | null, previousPath: string | null) => Promise<Result>;
   loadMembers: (organizationId: string) => Promise<{ members: Member[]; error: string | null }>;
 };
 
@@ -64,7 +67,9 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     const { data, error } = await supabase
       .from('organization_members')
-      .select('role, organization:organizations(id, name, segment, website, main_goal, created_at)')
+      .select(
+        'role, organization:organizations(id, name, segment, website, main_goal, logo_path, created_at)',
+      )
       .eq('user_id', userId);
     if (error) {
       setLoadError(friendlyError(error));
@@ -136,6 +141,39 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
+  const setLogo = useCallback(
+    async (id: string, file: File | null, previousPath: string | null): Promise<Result> => {
+      if (!supabase) return { error: 'O acesso ainda não foi configurado.' };
+      let newPath: string | null = null;
+      if (file) {
+        const invalid = validateLogo(file);
+        if (invalid) return { error: invalid };
+        newPath = logoPath(id, Date.now(), file);
+        const up = await supabase.storage
+          .from('org-logos')
+          .upload(newPath, file, { contentType: logoMime(file) ?? undefined, upsert: false });
+        if (up.error) return { error: friendlyError(up.error) };
+      }
+      const { data, error } = await supabase
+        .from('organizations')
+        .update({ logo_path: newPath })
+        .eq('id', id)
+        .select('id');
+      if (error || !data || data.length === 0) {
+        if (newPath) await supabase.storage.from('org-logos').remove([newPath]);
+        return {
+          error: error
+            ? friendlyError(error)
+            : 'Você não tem permissão para alterar a logomarca desta empresa.',
+        };
+      }
+      if (previousPath) await supabase.storage.from('org-logos').remove([previousPath]);
+      await refresh();
+      return { error: null };
+    },
+    [refresh],
+  );
+
   const loadMembers = useCallback(async (organizationId: string) => {
     if (!supabase) return { members: [], error: 'O acesso ainda não foi configurado.' };
     const { data: rows, error } = await supabase
@@ -177,6 +215,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       refresh,
       createOrganization,
       updateOrganization,
+      setLogo,
       loadMembers,
     }),
     [
@@ -188,6 +227,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
       refresh,
       createOrganization,
       updateOrganization,
+      setLogo,
       loadMembers,
     ],
   );

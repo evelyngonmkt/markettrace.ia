@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
+import { DocumentsPanel } from '../components/DocumentsPanel';
 import { Database } from '../components/icons';
 import { EmptyState, FormMessage, PageIntro, StatusPill } from '../components/ui';
 import { friendlyError } from '../lib/messages';
@@ -269,6 +270,16 @@ export function Memory() {
             ))}
           </ul>
         </div>
+      </section>
+      <section>
+        <DocumentsPanel
+          kind="brand_manual"
+          eyebrow="Identidade"
+          title="Manual da marca"
+          description="Anexe o manual da marca em PDF, texto ou imagem. PDFs e textos são lidos e a IA passa a seguir o tom de voz e as diretrizes. Imagens ficam anexadas, mas a IA ainda não lê o conteúdo delas."
+          emptyTitle="Anexe o manual da marca"
+          emptyDescription="Dono(a) e administradores podem anexar. A IA usa o texto nas análises."
+        />
       </section>
     </div>
   );

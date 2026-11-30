@@ -27,6 +27,7 @@ import { AuthProvider, useAuth } from './auth/AuthContext';
 import { RequireAuth, RequireOrganization } from './auth/Gates';
 import { Login } from './auth/Login';
 import { ResetPassword } from './auth/ResetPassword';
+import { OrgLogo } from './components/OrgLogo';
 import { Brand, PageIntro, StatusPill } from './components/ui';
 import { supabase } from './lib/supabase';
 import { roleLabels } from './lib/types';
@@ -119,7 +120,9 @@ function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; onClose: () => 
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            <span className="workspace-avatar">{name.charAt(0).toUpperCase()}</span>
+            <span className="workspace-avatar">
+              <OrgLogo path={current?.organization.logo_path} name={name} />
+            </span>
             <span className="workspace-meta">
               <small>Empresa</small>
               <strong>{name}</strong>
@@ -180,10 +183,8 @@ function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; onClose: () => 
 function Topbar({ onMenu }: { onMenu: () => void }) {
   const { pathname } = useLocation();
   const { current } = useOrg();
-  const { user } = useAuth();
+  const { displayName: label } = useAuth();
   const title = pageTitles[pathname] ?? 'MarketTrace AI';
-  const meta = user?.user_metadata as { full_name?: string } | undefined;
-  const label = meta?.full_name?.trim() || user?.email || 'Minha conta';
 
   return (
     <header className="topbar">

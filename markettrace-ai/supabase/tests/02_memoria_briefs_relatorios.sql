@@ -1,7 +1,7 @@
 -- Testes de memória, briefs, relatórios e perfil. Transacional (ROLLBACK no fim).
 -- Local: psql -v ON_ERROR_STOP=1 -f tests/00_local_auth_stub.sql -f migrations/0001_contas_empresas.sql \
 --   -f migrations/0002_objetivo_sem_limite.sql -f migrations/0003_perfil.sql \
---   -f migrations/0004_memoria_briefs_relatorios.sql -f tests/02_memoria_briefs_relatorios.sql
+--   -f migrations/0004_memoria_briefs_relatorios.sql -f migrations/0005_analise_de_fontes.sql -f tests/02_memoria_briefs_relatorios.sql
 begin;
 create temp table ctx (k text primary key, v uuid);
 grant all on ctx to anon, authenticated;
@@ -176,6 +176,24 @@ do $$ declare ok boolean := false; begin
     select v, 'Leitor', 'x', '00000000-0000-0000-0000-00000000000c' from ctx where k = 'orgA';
   exception when others then ok := true; end;
   assert ok, 'leitor não escreve fontes';
+end $$;
+
+-- 0005: análise de fonte
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000d', true);
+insert into public.research_sources (organization_id, title, url, created_by)
+select v, 'Só link', 'https://exemplo.com/a', '00000000-0000-0000-0000-00000000000d' from ctx where k = 'orgA';
+do $$ declare ok boolean := false; begin
+  assert (select analysis_status from public.research_sources where title = 'Só link') = 'none', 'status inicial none';
+  begin
+    update public.research_sources set analysis_markdown = 'forjada', analysis_status = 'done' where title = 'Só link';
+  exception when others then ok := true; end;
+  assert ok, 'cliente não pode escrever a análise';
+  ok := false;
+  begin
+    insert into public.research_sources (organization_id, title, created_by)
+    select v, 'Vazio', '00000000-0000-0000-0000-00000000000d' from ctx where k = 'orgA';
+  exception when others then ok := true; end;
+  assert ok, 'sem link e sem achado deve falhar';
 end $$;
 
 -- anônimo bloqueado
