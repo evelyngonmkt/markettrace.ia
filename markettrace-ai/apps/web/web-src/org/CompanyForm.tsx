@@ -90,7 +90,6 @@ export function CompanyForm({
       <textarea
         id="company-goal"
         className="field-input field-textarea"
-        maxLength={500}
         disabled={readOnly}
         value={value.main_goal}
         onChange={set('main_goal')}
